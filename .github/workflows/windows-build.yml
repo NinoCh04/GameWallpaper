@@ -1,0 +1,188 @@
+name: Windows build
+
+on:
+  push:
+    branches: [main, "chore/**", "feature/native-wallpaper", "feature/multi-library", "feature/library-management", "feature/universal-library-discovery", "feature/universal-monitor-formats", "feature/wallpaper-engine-discovery", "feature/visual-monitor-picker", "feature/lively-wallpaper", "experiment/external-msvc-runtime", "experiment/release-compliance", "experiment/numpy-source-runtime", "experiment/native-license-cleanup", "feature/support-development"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      private_candidate:
+        description: Build a private Windows candidate using the reviewed native dependency pipeline (not a public release)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  # Pushes, pull requests and public repositories run source-only tests.
+  public-source-tests:
+    if: ${{ !(github.event.repository.private == true && github.event_name == 'workflow_dispatch' && inputs.private_candidate == true) }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+      - name: Install test dependencies
+        run: python -m pip install -r requirements-build.txt
+      - name: Run source tests
+        run: python -m unittest discover -s tests -q
+
+  test-and-build:
+    # A frozen binary is produced only by explicit opt-in in the private repository.
+    if: github.event.repository.private == true && github.event_name == 'workflow_dispatch' && inputs.private_candidate == true
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14.11"
+          cache: pip
+          cache-dependency-path: |
+            requirements.txt
+            requirements-build.txt
+
+      - name: Create virtual environment
+        shell: pwsh
+        run: python -m venv .venv
+
+      - name: Identify native build environment
+        id: native-toolchain
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path $env:ProgramFiles "Microsoft Visual Studio/Installer/vswhere.exe"
+          if (!(Test-Path $vswhere)) { $vswhere = Join-Path ${env:ProgramFiles(x86)} "Microsoft Visual Studio/Installer/vswhere.exe" }
+          $vs = if (Test-Path $vswhere) { & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationVersion }
+          if (!$vs -or !$env:ImageVersion) {
+            Write-Warning "Cannot identify native toolchain: cache disabled for this run"
+            "cacheable=false" >> $env:GITHUB_OUTPUT
+          } else {
+            "cacheable=true" >> $env:GITHUB_OUTPUT
+            "id=$($env:ImageVersion)-$vs" >> $env:GITHUB_OUTPUT
+          }
+
+      - name: Restore verified NumPy candidate cache
+        id: numpy-cache
+        if: steps.native-toolchain.outputs.cacheable == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: numpy-source-candidate
+          key: numpy-source-v1-${{ runner.os }}-${{ runner.arch }}-py3.14.11-${{ steps.native-toolchain.outputs.id }}-${{ hashFiles('scripts/build_numpy_source.py') }}
+
+      - name: Build or verify cached NumPy from upstream source
+        shell: pwsh
+        run: |
+          if ('${{ steps.numpy-cache.outputs.cache-hit }}' -eq 'true') {
+            .\.venv\Scripts\python.exe -m scripts.build_numpy_source numpy-source-candidate --reuse
+          } else {
+            if (Test-Path numpy-source-candidate) { Remove-Item -Recurse -Force numpy-source-candidate }
+            .\.venv\Scripts\python.exe -m scripts.build_numpy_source numpy-source-candidate
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Local NumPy source build/verification failed" }
+
+      - name: Save verified NumPy candidate immediately
+        if: steps.native-toolchain.outputs.cacheable == 'true' && steps.numpy-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: numpy-source-candidate
+          key: ${{ steps.numpy-cache.outputs.cache-primary-key }}
+
+      - name: Restore verified OpenCV candidate cache
+        id: opencv-cache
+        if: steps.native-toolchain.outputs.cacheable == 'true'
+        uses: actions/cache/restore@v4
+        with:
+          path: opencv-source-candidate
+          key: opencv-source-v1-${{ runner.os }}-${{ runner.arch }}-py3.14.11-${{ steps.native-toolchain.outputs.id }}-${{ hashFiles('scripts/build_opencv_source.py', 'scripts/collect_native_sources.py') }}
+
+      - name: Build or verify cached minimal OpenCV from upstream source
+        shell: pwsh
+        run: |
+          if ('${{ steps.opencv-cache.outputs.cache-hit }}' -eq 'true') {
+            .\.venv\Scripts\python.exe -m scripts.build_opencv_source opencv-source-candidate --reuse
+          } else {
+            if (Test-Path opencv-source-candidate) { Remove-Item -Recurse -Force opencv-source-candidate }
+            .\.venv\Scripts\python.exe -m scripts.build_opencv_source opencv-source-candidate
+          }
+          if ($LASTEXITCODE -ne 0) { throw "Local OpenCV source build/verification failed" }
+
+      - name: Save verified OpenCV candidate immediately
+        if: steps.native-toolchain.outputs.cacheable == 'true' && steps.opencv-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: opencv-source-candidate
+          key: ${{ steps.opencv-cache.outputs.cache-primary-key }}
+
+      - name: Run tests and build
+        id: build
+        shell: pwsh
+        run: |
+          .\build_windows.ps1 -ExternalMsvcRuntime -NativeQtTls
+          if ($LASTEXITCODE -ne 0) { throw "Reviewed Windows candidate build failed" }
+          .\.venv\Scripts\python.exe -m scripts.build_numpy_source numpy-source-candidate --verify-bundle dist/GameWallpaper
+          if ($LASTEXITCODE -ne 0) { throw "Source-built NumPy verification failed" }
+          .\.venv\Scripts\python.exe -m scripts.build_opencv_source opencv-source-candidate --verify-bundle dist/GameWallpaper
+          if ($LASTEXITCODE -ne 0) { throw "Source-built OpenCV verification failed" }
+
+      - name: Verify Qt replacement on a disposable copy
+        id: qt_replacement
+        shell: pwsh
+        run: .\.venv\Scripts\python.exe scripts/verify_qt_substitution.py dist/GameWallpaper
+
+      - name: Collect hash-verified upstream Qt source archives
+        id: sources
+        if: always() && steps.build.outcome == 'success'
+        shell: pwsh
+        run: |
+          .\.venv\Scripts\python.exe scripts/collect_qt_sources.py dist/GameWallpaper source-candidate
+          if ($LASTEXITCODE -ne 0) { throw "Official Qt source collection failed" }
+          git archive --format=zip --output=source-candidate/GameWallpaper-source.zip HEAD
+          if ($LASTEXITCODE -ne 0) { throw "Application source archive failed" }
+          Copy-Item -Recurse numpy-source-candidate source-candidate/numpy-source-build
+          Copy-Item -Recurse opencv-source-candidate source-candidate/native-source-build
+          .\.venv\Scripts\python.exe -m scripts.collect_native_sources dist/GameWallpaper source-candidate/native-source-build
+          if ($LASTEXITCODE -ne 0) { throw "Additional native source collection failed" }
+
+      - name: Upload private corresponding-source candidate
+        if: always() && steps.sources.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameWallpaper-source-candidate-${{ github.sha }}
+          path: source-candidate/
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Windows build
+        if: always() && steps.build.outcome == 'success' && steps.qt_replacement.outcome == 'success' && steps.sources.outcome == 'success'
+        uses: actions/upload-artifact@v4
+        with:
+          name: GameWallpaper-windows-${{ github.sha }}
+          path: dist/GameWallpaper/
+          if-no-files-found: error
+          retention-days: 30
+
+      # Scan the exact resolved build, in a separate environment so the scanner
+      # cannot silently change the dependencies that went into the executable.
+      - name: Audit resolved dependencies
+        if: always() && steps.build.outcome == 'success'
+        shell: pwsh
+        run: |
+          python -m venv .venv-audit
+          .\.venv-audit\Scripts\python.exe -m pip install "pip-audit>=2.9,<3"
+          if ($LASTEXITCODE -ne 0) { throw "pip-audit installation failed" }
+          .\.venv-audit\Scripts\python.exe -m pip_audit --no-deps --disable-pip -r dist/GameWallpaper/BUILD_DEPENDENCIES.txt --format json --output dependency-audit.json
+          exit $LASTEXITCODE
+
+      - name: Upload dependency audit
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: dependency-audit-${{ github.sha }}
+          path: dependency-audit.json
+          if-no-files-found: warn
+          retention-days: 30

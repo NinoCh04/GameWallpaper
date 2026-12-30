@@ -1,0 +1,40 @@
+# Local environment and generated application state
+.venv/
+__pycache__/
+*.py[cod]
+*.tmp
+.env
+.env.*
+config.json
+cache/
+wallpapers/
+*.log
+# Build outputs
+build/
+dist/
+assets-generated/
+*.spec
+
+# Local secrets and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+credentials/
+
+# Editor and OS artifacts
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+.venv-audit/
+dependency-audit.json
+source-candidate/

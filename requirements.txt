@@ -1,0 +1,8 @@
+psutil
+# Exact version reviewed in scripts/collect_qt_sources.py.
+PySide6-Essentials==6.12.1
+keyring>=25,<26
+Pillow>=13.0,<14
+
+opencv-python-headless>=4.10,<5
+numpy>=1.26,<3

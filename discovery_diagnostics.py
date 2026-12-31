@@ -5,7 +5,9 @@ from dataclasses import dataclass, field
 SOURCE_CODES = frozenset({
     "steam_manifest", "epic_manifest", "gog_manifest", "registry", "uninstall_registry",
     "selected_folder", "ea_installer", "blizzard_build", "xbox_gdk", "xbox_appx",
-    "manual_executable",
+    "manual_executable", "legendary_manifest", "heroic_gog_manifest",
+    "heroic_amazon_manifest", "lutris_database", "bottles_program",
+    "wine_ea_installer", "wine_ubisoft_registry", "wine_bnet_registry",
 })
 
 

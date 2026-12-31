@@ -4,10 +4,8 @@ No COM object crosses threads; no registry writes or global wallpaper position
 changes. The API adapter is injectable so tests never change the real desktop.
 """
 from contextlib import contextmanager
-from dataclasses import dataclass
 import ctypes
 from ctypes import wintypes
-import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -21,18 +19,8 @@ from PIL import Image, ImageOps
 from app_logging import LOGGER
 from i18n import tr
 
-STATIC_EXTENSIONS = {".jpg", ".jpeg", ".png", ".bmp", ".webp"}
-MAX_BYTES = 100 * 1024 * 1024
-MAX_PIXELS = 64_000_000
-
-
-@dataclass(frozen=True)
-class Monitor:
-    id: str
-    x: int
-    y: int
-    width: int
-    height: int
+from wallpaper_images import (Monitor, STATIC_EXTENSIONS, MAX_BYTES, MAX_PIXELS,
+                              same_path, digest, validate_image)
 
 
 class GUID(ctypes.Structure):
@@ -204,33 +192,6 @@ def lively_running():
     return False
 
 
-def same_path(a, b):
-    if not a or not b:
-        return False
-    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
-
-
-def digest(path):
-    with Path(path).open("rb") as stream:
-        return hashlib.file_digest(stream, "sha256").hexdigest()
-
-
-def validate_image(path):
-    try:
-        if path.stat().st_size > MAX_BYTES:
-            raise ValueError(tr("Immagine troppo grande o non valida."))
-        with Image.open(path) as image:
-            if (image.format not in {"JPEG", "PNG", "BMP", "WEBP"}
-                    or image.width * image.height > MAX_PIXELS
-                    or getattr(image, "is_animated", False)):
-                raise ValueError(tr("Immagine troppo grande o non valida."))
-            image_format = image.format
-            image.verify()
-        return image_format
-    except (OSError, SyntaxError, Image.DecompressionBombError) as error:
-        raise ValueError(tr("Immagine troppo grande o non valida.")) from error
-
-
 class WindowsWallpaper:
     """Manage a single selected monitor, with a copy of the original picture."""
 
@@ -253,6 +214,24 @@ class WindowsWallpaper:
     def available_monitors(self):
         with self.api_factory() as api:
             return api.monitors()
+
+    def setup_monitors(self):
+        # Read-only readiness. Do not copy the wallpaper or change Windows.
+        if self.engine_running() or self.lively_is_running() or not self.is_picture():
+            return []
+        with self.api_factory() as api:
+            if api.status() & 6 or api.position() == 5:
+                return []
+            result = []
+            for monitor in api.monitors():
+                original = api.get_wallpaper(monitor.id)
+                if original:
+                    try:
+                        validate_image(Path(original))
+                    except (OSError, ValueError):
+                        continue
+                    result.append(monitor)
+            return result
 
     def supports_wallpaper(self, path):
         return Path(path).suffix.lower() in STATIC_EXTENSIONS

@@ -220,6 +220,9 @@ class LivelyWallpaper:
                 continue
         return result
 
+    def setup_monitors(self):
+        return [] if self.recovery.exists() else self.available_monitors()
+
     def get_wallpaper(self):
         if self.recovery.exists():
             raise OSError(tr("Ripristina manualmente lo sfondo Lively e controlla il file lively-recovery.json."))

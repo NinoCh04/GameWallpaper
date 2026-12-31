@@ -1,6 +1,7 @@
 """Shared, injectable inputs and safety limits for local game-library discovery."""
 import os
 import string
+import sys
 from contextlib import contextmanager
 from pathlib import Path
 
@@ -22,8 +23,10 @@ class DiscoveryContext:
         volume_roots_provider=None,
         registry_reader=None,
         package_reader=None,
+        platform=None,
     ):
         self.environment = os.environ if environment is None else environment
+        self.platform = sys.platform if platform is None else platform
         self.selected_roots = selected_roots or {}
         self.cancelled = cancelled
         self.max_manifest_bytes = max(1, int(max_manifest_bytes))

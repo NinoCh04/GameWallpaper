@@ -96,6 +96,35 @@ class GameArtworkManagerTests(unittest.TestCase):
             self.assertEqual(image.size, (256, 256))
             self.assertEqual(image.format, "PNG")
 
+    def test_ubisoft_registered_ico_is_not_a_reference_cover(self):
+        root = self.root / "Game"
+        root.mkdir()
+        icon = self.image(self.root / "game.ico", size=(64, 64))
+        game = {"appid": "ubisoft-42", "name": "Example", "store": "ubisoft",
+                "path": root, "local_icons": (icon,)}
+        with patch.object(self.manager, "_steam_app_id", return_value=None):
+            self.assertIsNone(self.manager.resolve_reference(game))
+        result = self.manager.icon_path(game)
+        self.assertIsNotNone(result)
+        with Image.open(result) as image:
+            self.assertEqual(image.size, (256, 256))
+            self.assertEqual(image.format, "PNG")
+        self.assertFalse(self.manager.reference_path(game).exists())
+
+    def test_bnet_registered_ico_is_separate_from_cover(self):
+        root = self.root / "Game"
+        root.mkdir()
+        icon = self.image(root / "game.ico", size=(64, 64), color="red")
+        game = {"appid": "bnet-" + "a" * 32, "name": "Example", "store": "bnet",
+                "path": root, "local_icons": (icon,)}
+        cover = self.image(self.manager.reference_path(game), color="blue")
+        self.assertEqual(self.manager.resolve_reference(game), cover)
+        result = self.manager.icon_path(game)
+        with Image.open(result) as image:
+            self.assertEqual(image.size, (256, 256))
+            self.assertEqual(image.getpixel((128, 128))[:3], (255, 0, 0))
+        self.assertEqual(self.manager.resolve_reference(game), cover)
+
     def test_corrupt_cached_icon_is_rebuilt(self):
         game = {"appid": "epic-42"}
         self.image(self.cache / "epic-42.jpg")
@@ -140,6 +169,22 @@ class GameArtworkManagerTests(unittest.TestCase):
         self.assertEqual(catalog_title("EA SPORTS FC™ 26", "ea"), catalog_title("FC 26", "ea"))
         self.assertNotEqual(catalog_title("EA SPORTS FC 26", "epic"), catalog_title("FC 26", "epic"))
         self.assertNotEqual(catalog_title("FC 25", "ea"), catalog_title("FC 26", "ea"))
+
+    def test_ea_wine_edition_folder_exact_catalog_fallback(self):
+        game = {"appid": "ea-42", "name": "Example", "store": "ea",
+                "source": "wine_ea_installer", "path": self.root / "Example Deluxe"}
+        with patch.object(self.manager, "_steam_app_id", side_effect=[None, "123"]) as lookup, \
+             patch.object(self.manager, "_download", return_value=True) as download:
+            self.assertEqual(self.manager.resolve_reference(game), self.cache / "ea-42.jpg")
+        self.assertEqual(lookup.call_args.args, ("Example Deluxe", "ea"))
+        self.assertIn("/123/", download.call_args.args[0])
+
+    def test_ea_wine_unrelated_folder_is_not_used(self):
+        game = {"appid": "ea-42", "name": "Example", "store": "ea",
+                "source": "wine_ea_installer", "path": self.root / "Other Game"}
+        with patch.object(self.manager, "_steam_app_id", return_value=None) as lookup:
+            self.assertIsNone(self.manager.resolve_reference(game))
+        lookup.assert_called_once_with("Example", "ea")
 
     def test_trademark_normalization(self):
         self.assertEqual(_normal_title("Battlefield™ 6"), _normal_title("Battlefield 6"))

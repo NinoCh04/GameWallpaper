@@ -1,6 +1,7 @@
 import json
 import tempfile
 import unittest
+from unittest.mock import patch
 from pathlib import Path
 
 from app_config import load_config, remove_association, resume_artwork, set_association, write_config, restore_previous_artwork
@@ -57,7 +58,8 @@ class AppConfigTests(unittest.TestCase):
                          {"auto_detect": True, "additional_paths": []})
         self.assertNotIn("unknown", restored["game_libraries"])
 
-    def test_backend_defaults_and_legacy_selection_are_independent(self):
+    @patch("app_config.is_linux", return_value=False)
+    def test_backend_defaults_and_legacy_selection_are_independent(self, _):
         self.legacy.write_text(json.dumps({"monitor": 7, "games": {"10": "old.jpg"}}))
         migrated = load_config(self.path, [self.legacy])
         self.assertEqual(migrated["wallpaper_backend"], "wallpaper_engine")

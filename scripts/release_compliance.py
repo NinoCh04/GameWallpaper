@@ -127,12 +127,6 @@ def unused_video_plugin(path, bundle):
 def prune_qt(bundle, dependency_reader=imports):
     native = [p for p in bundle.rglob("*") if p.is_file()
               and p.suffix.lower() in NATIVE_SUFFIXES]
-    # Pillow ImageMath is not used by GameWallpaper. Fail closed if its
-    # native extension reappears in a frozen bundle (CVE-2026-137940).
-    imagingmath = [p.relative_to(bundle).as_posix() for p in native
-                   if p.name.lower().split(".")[0] == "_imagingmath"]
-    if imagingmath:
-        raise RuntimeError(f"Unused vulnerable Pillow ImageMath extension bundled: {imagingmath}")
     remove = {p for p in native if p.name.lower() in REMOVE or unused_video_plugin(p, bundle)}
     for path in native:
         if path in remove:

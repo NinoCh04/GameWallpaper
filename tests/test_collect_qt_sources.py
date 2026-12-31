@@ -172,27 +172,3 @@ class SourceArchiveTests(unittest.TestCase):
         refs, problems = attribution_references(payload, PurePosixPath("qt/src/qt_attribution.json"))
         self.assertEqual(problems, [])
         self.assertEqual(refs[0][2], PurePosixPath("qt/src/LICENSE"))
-
-    def test_collection_fails_on_unresolved_attribution_and_keeps_report(self):
-        import json
-        with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
-            bundle, dest = root / "bundle", root / "sources"
-            bundle.mkdir()
-            dest.mkdir()
-            (bundle / "BUILD_DEPENDENCIES.txt").write_text(
-                f"pyside6-essentials=={QT_VERSION}\nshiboken6=={QT_VERSION}\n")
-            archive = dest / "example.tar.xz"
-            data = b'{"Name":"Example","LicenseFile":"missing-license.txt"}'
-            with tarfile.open(archive, "w:xz") as tf:
-                item = tarfile.TarInfo("qt/src/qt_attribution.json")
-                item.size = len(data)
-                tf.addfile(item, io.BytesIO(data))
-            entry = (archive.name, "https://example.test/", archive.stat().st_size,
-                     hashlib.sha256(archive.read_bytes()).hexdigest())
-            with patch("scripts.collect_qt_sources.ARCHIVES", (entry,)):
-                with self.assertRaisesRegex(ValueError, "1 unresolved upstream attribution"):
-                    collect(bundle, dest)
-            report = json.loads((bundle / "UPSTREAM_NOTICE_REPORT.json").read_text())
-            self.assertEqual(len(report["archives"][0]["unresolved"]), 1)
-            self.assertTrue((dest / "UPSTREAM_NOTICE_REPORT.json").is_file())

@@ -33,6 +33,18 @@ def catalog_title(value, store):
     return title
 
 
+def usable_local_icon(path):
+    try:
+        if Path(path).suffix.casefold() != ".ico" or Path(path).stat().st_size > MAX_BYTES:
+            return False
+        with Image.open(path) as image:
+            if image.format != "ICO" or not 16 <= min(image.size) <= max(image.size) <= 256:
+                return False
+            return image.convert("RGBA").getchannel("A").getextrema()[1] > 0
+    except (OSError, ValueError, SyntaxError, Image.DecompressionBombError):
+        return False
+
+
 def usable_art(path):
     if not valid_cover(path):
         return False
@@ -76,6 +88,10 @@ class GameArtworkManager:
             if usable_art(candidate):
                 yield candidate
         for candidate in source_candidates(self.steam_path, game_id, min_dimension=64):
+            if usable_art(candidate):
+                yield candidate
+        # Adapter-supplied local launcher cache paths are bounded, never URLs.
+        for candidate in game.get("local_artwork", ()):
             if usable_art(candidate):
                 yield candidate
         # Some launchers expose artwork in their own install directory.
@@ -209,13 +225,24 @@ class GameArtworkManager:
                 else self._steam_app_id(title))
             if not steam_id and game.get("store") == "ea" and re.fullmatch(r"fc [0-9]{2}", _normal_title(title)):
                 steam_id = self._steam_app_id("EA SPORTS " + title, "ea")
+            # EA uninstall titles can omit an edition suffix present in the
+            # dedicated installation folder. Only use an exact catalog match
+            # for a locally corroborated title, never a fuzzy search result.
+            if not steam_id and game.get("source") == "wine_ea_installer" and game.get("path"):
+                folder_title = Path(game["path"]).name
+                base = catalog_title(title, "ea")
+                candidate = catalog_title(folder_title, "ea")
+                if base and candidate in {base + " deluxe", base + " edition", base + " standard edition"}:
+                    steam_id = self._steam_app_id(folder_title, "ea")
+                    if steam_id:
+                        title = folder_title
             if steam_id:
                 for url in self._steam_urls(steam_id):
                     if cancelled and cancelled():
                         return None
                     if self._download(url, target):
                         return target
-                if game.get("store") in ("ea", "epic"):
+                if game.get("store") in ("ea", "epic", "ubisoft", "bnet"):
                     for url in self._catalog_images(steam_id, title, game.get("store")):
                         if cancelled and cancelled():
                             return None
@@ -252,6 +279,12 @@ class GameArtworkManager:
             return
         try:
             root = Path(game["path"]).resolve()
+            for candidate in game.get("local_icons", ()):
+                if usable_local_icon(candidate):
+                    yield candidate
+            for candidate in game.get("local_artwork", ()):
+                if usable_art(candidate):
+                    yield candidate
             names = ["icon.png", "icon.jpg", "logo.png", "cover.png", "cover.jpg"]
             if game.get("store") == "xbox":
                 manifest = root / "MicrosoftGame.config"
@@ -291,7 +324,8 @@ class GameArtworkManager:
                     if cached.size == (256, 256) and cached.format == "PNG":
                         cached.load()
                         return icon
-            source_path = reference if usable_art(reference) else next(self.local_icon_candidates(game), None)
+            local_icon = next((p for p in game.get("local_icons", ()) if usable_local_icon(p)), None)
+            source_path = local_icon or (reference if usable_art(reference) else next(self.local_icon_candidates(game), None))
             if source_path is None:
                 return None
             icon.parent.mkdir(parents=True, exist_ok=True)

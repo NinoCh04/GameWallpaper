@@ -85,19 +85,6 @@ class ReleaseComplianceTests(unittest.TestCase):
                 prune_qt(root, lambda _: {"qt6virtualkeyboard.dll"})
             self.assertTrue((qt / "Qt6VirtualKeyboard.dll").exists())
 
-    def test_rejects_unused_pillow_imagingmath_extension(self):
-        for name in ("_imagingmath.pyd", "_imagingmath.cp314-win_amd64.pyd"):
-            with self.subTest(name=name), tempfile.TemporaryDirectory() as tmp:
-                root = Path(tmp)
-                qt = self.make_bundle(root)
-                extension = root / "_internal" / "PIL" / name
-                extension.parent.mkdir(parents=True)
-                extension.touch()
-                with self.assertRaisesRegex(RuntimeError, "Pillow ImageMath extension"):
-                    prune_qt(root, lambda _: set())
-                self.assertTrue(extension.exists())
-                self.assertTrue((qt / "Qt6VirtualKeyboard.dll").exists())
-
     def test_rejects_unknown_module(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)

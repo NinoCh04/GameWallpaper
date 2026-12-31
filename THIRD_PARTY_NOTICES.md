@@ -13,9 +13,12 @@ The following packages are declared directly by this project. Their transitive d
 | keyring | Windows Credential Manager integration | [Source and license](https://github.com/jaraco/keyring) |
 | Pillow | Image loading and processing | [Source and license](https://github.com/python-pillow/Pillow) |
 | opencv-python-headless | Image processing | [Source and license](https://github.com/opencv/opencv-python) |
+| PyYAML (Linux only) | Read local Lutris/Bottles metadata; MIT | [Source and license](https://github.com/yaml/pyyaml) |
 | NumPy | Image processing support | [Source and license](https://github.com/numpy/numpy) |
 | PyInstaller | Build/packaging tool; its bootloader is included in packaged applications | [License and bootloader exception](https://pyinstaller.org/en/stable/license.html) |
 | pip-audit | Separate CI-only dependency scanner, not bundled | [Source and license](https://github.com/pypa/pip-audit) |
+
+The experimental local AppImage recipe does not distribute a binary. Before a Linux release, the exact bundled libraries, AppImage runtime, corresponding sources and licensing obligations must be reviewed. PyYAML is not installed by the Windows requirements marker.
 
 ## Contents of the Windows candidate
 
@@ -59,12 +62,6 @@ See the exact wheel notices where supplied and the upstream
 These components retain their own license terms. The build includes the
 version-specific LLVM 3.6.2 license from the observed Mesa software renderer
 and the upstream OpenSSL 3.5.9/3.5.10 license texts (byte-identical).
-The supplemental Mesa/LLVM notices in
-`licenses/native/Mesa-11.2.2-LLVM-3.6.2-SUPPLEMENTAL-NOTICES.txt` preserve the
-Bison-generated parser exception and the LLVM MD5 source notices. The
-published Qt renderer attribution identifies MIT/Khronos and Boost terms;
-the retained LLVM release license requires preservation of notices and
-disclaimers in binary distribution.
 The CI source collection includes the upstream Mesa source and its notices.
 See RELEASE_COMPLIANCE.md for the previous binary's provenance evidence.
 The upstream notice report records resolved and unresolved attribution paths;
@@ -102,22 +99,17 @@ The generated inventory and copied wheel texts are evidence, not certification.
 Before public binary distribution:
 
 - Review every retained native binary, including embedded third-party code and
-  any packages whose wheel supplies no license text. Preserve the reviewed
-  exact-version notices in the final candidate and inspect the resulting
-  bundle. The official Mesa/LLVM supplier and attribution review is recorded
-  in RELEASE_COMPLIANCE.md. The Microsoft runtime is an external prerequisite;
-  review its redistribution rights separately only if it is bundled later.
+  any packages whose wheel supplies no license text. Obtain missing exact-version
+  notices, including embedded codecs, Mesa/LLVM and OpenSSL, and verify Microsoft
+  redistribution rights. An exact wheel hash is provenance evidence only.
 - Verify LGPL replacement/relinking in the actual bundle.
 - Make the complete corresponding sources and necessary build scripts available
   under the distributor's control, including any bundled LGPL native libraries
   (e.g. Qt and PySide6/Shiboken6). The generated
   DEPENDENCY_SOURCES.md identifies exact Qt/PySide6 upstream sources; upstream
   links alone are not a source offer. CI also collects hash-verified upstream
-  archives and source notices. The official Qt/PySide source and build-script
-  review is recorded in RELEASE_COMPLIANCE.md. For release, attach the matching
-  complete source ZIP from the same build to the same public download page as
-  the Windows ZIP, at no additional charge. Do not distribute the binary until
-  that ZIP is available and its integrity has been checked.
+  archives and source notices; exact wheel correspondence and durable hosting
+  remain release gates. Do not distribute until this is arranged.
 - Review the dependency audit and outstanding security advisories.
 - Confirm that no game artwork, user data or credentials are bundled.
 

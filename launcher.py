@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
+    QBoxLayout,
     QListWidget,
     QListWidgetItem,
     QFrame,
@@ -27,10 +28,16 @@ from PySide6.QtWidgets import (
 from qt_i18n import QLabel, QPushButton, QDialog, QCheckBox, QComboBox, QLineEdit
 
 from game_detector import GameDetector
-from game_libraries import valid_game_id, store_name, STORES, DISCOVERY_STORES
+from game_libraries import valid_game_id, store_name, available_stores
 from wallpaper_engine import WallpaperEngine
 from lively_wallpaper import LivelyWallpaper, LivelyPending, MEDIA_EXTENSIONS
-from windows_wallpaper import WindowsWallpaper, STATIC_EXTENSIONS
+from windows_wallpaper import WindowsWallpaper
+from wallpaper_images import Monitor, STATIC_EXTENSIONS
+from platform_support import is_linux, executable_path_allowed, linux_default_backend, linux_desktop_backends
+from linux_wallpaper import AwwwWallpaper
+from swaybg_wallpaper import SwaybgWallpaper
+from desktop_wallpaper import GnomeWallpaper, PlasmaWallpaper, XfceWallpaper
+from wallpaper_setup import BACKEND_MONITOR_KEYS, BACKEND_NAMES, candidates as setup_candidates, monitor_id, monitor_ids, suggested_monitor
 from wallpaper_session import WallpaperSession
 from workshop_dialog import WorkshopDialog
 from game_artwork import GameArtworkManager
@@ -42,6 +49,9 @@ from app_config import (application_directory, state_directory, load_config, wri
                         normalize_library_settings, normalize_manual_games)
 from app_logging import LOGGER, setup_logging
 from windows_startup import is_startup_enabled, set_startup_enabled
+import linux_startup
+from linux_dependencies import missing_commands, install_suggestion
+from recovery_journal import pending_kinds, recover_pending
 from ui_theme import THEME
 from resolution_picker import ResolutionPicker
 from operation_panel import OperationPanel
@@ -58,6 +68,9 @@ from PySide6.QtCore import QThread, Signal, QTimer, QLockFile, QUrl
 from PySide6.QtGui import QPixmap, QImageReader
 from PySide6.QtGui import QIcon, QDesktopServices
 from PySide6.QtCore import QSize, QFileInfo
+
+LINUX_BACKENDS = ("swaybg", "awww", "plasma", "gnome", "xfce")
+
 
 class CoverDownloader(QThread):
     """Resolve reference covers for every supported store without blocking the UI."""
@@ -194,7 +207,7 @@ class Launcher(QMainWindow):
             return
 
         file_filter = (tr("Immagini statiche (*.jpg *.jpeg *.png *.webp *.bmp)")
-                       if self.config["wallpaper_backend"] == "native" else
+                       if self.config["wallpaper_backend"] in ("native", *LINUX_BACKENDS) else
                        tr("Media Lively (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.gif)")
                        if self.config["wallpaper_backend"] == "lively" else
                        tr('Sfondi (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.pkg);;Tutti i file (*)'))
@@ -221,7 +234,7 @@ class Launcher(QMainWindow):
             if self.selected_game is None:
                 return False
             appid = str(self.selected_game["appid"])
-        if (self.config["wallpaper_backend"] == "native"
+        if (self.config["wallpaper_backend"] in ("native", *LINUX_BACKENDS)
                 and Path(filename).suffix.lower() not in STATIC_EXTENSIONS):
             self.artwork_status.setText(tr("Il motore nativo supporta solo immagini statiche."))
             return False
@@ -268,21 +281,30 @@ class Launcher(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("GameWallpaper — 1.0.0")
+        self.setWindowTitle("GameWallpaper — 1.1.0-beta.1")
         icon_path = Path(__file__).resolve().parent / "assets-generated" / "gamewallpaper.ico"
         self.app_icon = QIcon(str(icon_path)) if icon_path.is_file() else QIcon()
         if not self.app_icon.isNull():
             self.setWindowIcon(self.app_icon)
             QApplication.instance().setWindowIcon(self.app_icon)
-        self.resize(1240, 760)
-        self.setMinimumSize(960, 600)
+        # Qt sizes are logical pixels, including on high-DPI displays.
+        self.setMinimumSize(360, 300)
+        screen = self.screen()
+        available = screen.availableGeometry() if screen is not None else None
+        self.resize(min(1240, max(360, available.width() - 48)) if available else 1240,
+                    min(760, max(300, available.height() - 80)) if available else 760)
 
         self.base_dir = application_directory()
         self.state_dir = state_directory()
         self.cover_cache = self.state_dir / "cache" / "covers"
-        self.legacy_roots = (self.base_dir, Path.home() / "GameWallpaper")
+        self.legacy_roots = () if is_linux() else (self.base_dir, Path.home() / "GameWallpaper")
         self.config_path = self.state_dir / "config.json"
         self.config = load_config(self.config_path, [p / "config.json" for p in self.legacy_roots])
+        if is_linux():
+            if self.config["wallpaper_backend"] not in LINUX_BACKENDS:
+                self.config["wallpaper_backend"] = linux_default_backend()
+        elif self.config["wallpaper_backend"] in LINUX_BACKENDS:
+            self.config["wallpaper_backend"] = "native"
         self.detector = GameDetector(preferences=self.config["game_libraries"], manual_games=self.config["manual_games"])
         self.cover_downloader = None
         self._cover_refresh_pending = False
@@ -290,6 +312,13 @@ class Launcher(QMainWindow):
         self.last_monitor_status = None
 
         self.selected_game = None
+        # main() holds the per-user instance lock. Recover before constructing
+        # the new wallpaper session, while no monitoring timer is running.
+        self.recovery_pending = ()
+        if is_linux():
+            self.recovery_pending = recover_pending(self.state_dir, self.create_backend)
+            if self.recovery_pending:
+                LOGGER.warning("Linux wallpaper recovery pending: %s", ",".join(self.recovery_pending))
         try:
             self.engine = self.create_backend(self.config["wallpaper_backend"])
         except (OSError, ValueError) as error:
@@ -309,6 +338,7 @@ class Launcher(QMainWindow):
         self.workshop_button.clicked.connect(self.open_workshop)
         self.remove_button.clicked.connect(self.remove_or_resume)
         self.settings_button.clicked.connect(self.open_settings)
+        self.setup_button.clicked.connect(self.open_wallpaper_setup)
         self.logs_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.state_dir / "gamewallpaper.log"))))
         self.artwork_button.clicked.connect(self.use_steam_artwork)
         self.import_cover_button.clicked.connect(self.import_game_cover)
@@ -344,7 +374,122 @@ class Launcher(QMainWindow):
         self.exit_requested = False
         self.tray_hint_shown = False
         self.setup_tray()
+        if is_linux():
+            QApplication.instance().screenAdded.connect(self.restore_on_display_change)
+            QApplication.instance().screenRemoved.connect(self.restore_on_display_change)
         self.monitor_games()
+
+    def restore_on_display_change(self, *_):
+        # GNOME settings are global: if another screen appears, remove our
+        # managed wallpaper immediately instead of taking over both displays.
+        kind = self.config["wallpaper_backend"]
+        if kind == "gnome" or (kind == "swaybg" and self.config["swaybg_monitor"] not in self.linux_screens()):
+            try:
+                self.session.restore()
+            except (OSError, ValueError) as error:
+                LOGGER.warning("Linux display change restoration failed: %s", type(error).__name__)
+
+    def setup_needed(self):
+        key = BACKEND_MONITOR_KEYS[self.config["wallpaper_backend"]]
+        if is_linux() and self.recovery_pending:
+            return True
+        return self.config[key] is None or self.engine is None
+
+    def show_setup_if_needed(self):
+        if self.recovery_pending:
+            self.open_dependency_help()
+        elif self.setup_needed():
+            self.open_wallpaper_setup()
+
+    def open_wallpaper_setup(self):
+        # Detection is read-only. Suspend ticks so a previously running
+        # wallpaper session cannot change under the user's selection.
+        if is_linux() and self.recovery_pending:
+            self.open_dependency_help()
+            return
+        was_active = self.monitor_timer.isActive()
+        self.monitor_timer.stop()
+        try:
+            options = setup_candidates(self.create_backend, linux=is_linux(),
+                                       preferred=self.config["wallpaper_backend"])
+            dialog = QDialog(self)
+            dialog.setWindowTitle(tr("Configura sfondi"))
+            dialog.setMinimumWidth(440)
+            layout = QVBoxLayout(dialog)
+            if not options:
+                guide = QLabel(tr("Nessun motore pronto per questo desktop Linux. Controlla la compatibilità e configura uno sfondo ripristinabile.") if is_linux() else
+                               tr("Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile."))
+                guide.setWordWrap(True)
+                layout.addWidget(guide)
+                if is_linux():
+                    help_button = QPushButton(tr("Compatibilità e dipendenze"))
+                    help_button.clicked.connect(self.open_dependency_help)
+                    layout.addWidget(help_button)
+                close = QPushButton(tr("Chiudi"))
+                close.clicked.connect(dialog.reject)
+                layout.addWidget(close)
+                dialog.exec()
+                return
+            intro = QLabel(tr("Scegli il monitor da gestire. Gli altri schermi non verranno modificati."))
+            intro.setWordWrap(True)
+            layout.addWidget(intro)
+            layout.addWidget(QLabel(tr("Motore degli sfondi")))
+            backend_choice = QComboBox()
+            for option in options:
+                backend_choice.addItem(BACKEND_NAMES[option.kind], option.kind)
+            layout.addWidget(backend_choice)
+            layout.addWidget(QLabel(tr("Monitor da gestire")))
+            output_choice = QComboBox()
+            layout.addWidget(output_choice)
+            hint = QLabel("")
+            hint.setWordWrap(True)
+            layout.addWidget(hint)
+            actions = QHBoxLayout()
+            later = QPushButton(tr("Più tardi"))
+            later.clicked.connect(dialog.reject)
+            actions.addWidget(later)
+            confirm = QPushButton(tr("Inizia"))
+            actions.addWidget(confirm)
+            layout.addLayout(actions)
+
+            def refresh(*_):
+                option = options[backend_choice.currentIndex()]
+                output_choice.clear()
+                output_choice.addItem(tr("Seleziona un monitor"), None)
+                for monitor in option.monitors:
+                    if type(monitor) is int:
+                        label = tr("Monitor {v0}", v0=monitor)
+                    else:
+                        label = tr("Schermo {v0} × {v1} · ({v2}, {v3})", v0=monitor.width,
+                                   v1=monitor.height, v2=monitor.x, v3=monitor.y)
+                        if is_linux():
+                            label = f"{label} · {monitor.id}"
+                    output_choice.addItem(label, monitor_id(monitor))
+                chosen = suggested_monitor(option, self.config)
+                output_choice.setCurrentIndex(max(0, output_choice.findData(chosen)))
+                if option.kind == "swaybg":
+                    hint.setText(tr("Il supporto Wayland è sperimentale: verifica che il cambio avvenga solo sul monitor scelto."))
+                elif option.kind in ("plasma", "gnome", "xfce"):
+                    hint.setText(tr("Il supporto nativo Linux è sperimentale. Verifica il ripristino dello sfondo alla chiusura del gioco."))
+                elif option.kind == "wallpaper_engine":
+                    hint.setText(tr('Gli indici Wallpaper Engine possono essere diversi da quelli di Windows.'))
+                else:
+                    hint.clear()
+                confirm.setEnabled(output_choice.currentData() is not None)
+
+            def accept():
+                kind, monitor = backend_choice.currentData(), output_choice.currentData()
+                if monitor is not None and self.commit_wallpaper_target(kind, monitor, ready_only=True):
+                    dialog.accept()
+
+            backend_choice.currentIndexChanged.connect(refresh)
+            output_choice.currentIndexChanged.connect(lambda *_: confirm.setEnabled(output_choice.currentData() is not None))
+            confirm.clicked.connect(accept)
+            refresh()
+            dialog.exec()
+        finally:
+            if was_active:
+                self.monitor_timer.start()
 
     def open_settings(self):
         # A monitor may have been attached or Wallpaper Engine installed since launch.
@@ -378,6 +523,7 @@ class Launcher(QMainWindow):
         self.refresh_monitor_text()
         self.refresh_tray_text()
         self.update_language_status()
+        self.update_responsive_layout(self.width())
 
     def update_language_status(self):
         complete = next((complete for code, _, complete in language_options()
@@ -464,33 +610,77 @@ class Launcher(QMainWindow):
         self.exit_requested = True
         self.close()
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        if hasattr(self, "_responsive_body"):
+            self.update_responsive_layout(event.size().width())
+
+    def update_responsive_layout(self, width):
+        """Reflow existing widgets; preserve selections, timers and artwork."""
+        narrow = width < 760
+        stacked_detail = width < 1100
+        self._responsive_header.setDirection(
+            QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight)
+        self._responsive_header_actions.setDirection(
+            QBoxLayout.Direction.TopToBottom if width < 520 else QBoxLayout.Direction.LeftToRight)
+        self._responsive_body.setDirection(
+            QBoxLayout.Direction.TopToBottom if narrow else QBoxLayout.Direction.LeftToRight)
+        self._responsive_detail.setDirection(
+            QBoxLayout.Direction.TopToBottom if stacked_detail else QBoxLayout.Direction.LeftToRight)
+        self._responsive_library.setMinimumWidth(0 if narrow else 230)
+        self._responsive_library.setMaximumWidth(16777215 if narrow else 330)
+        self._responsive_library.setMinimumHeight(230 if narrow else 0)
+        self._responsive_library.setMaximumHeight(290 if narrow else 16777215)
+        self._responsive_body.setStretch(0, 0 if narrow else 1)
+        self._responsive_body.setStretch(1, 3)
+        # In stacked mode let the outer viewport scroll instead of forcing
+        # the wallpaper controls into a tiny nested scrolling region.
+        self._responsive_controls.setMinimumHeight(
+            self._responsive_controls.widget().minimumSizeHint().height() + 4
+            if stacked_detail else 0)
+        self._responsive_controls.setMinimumWidth(0 if stacked_detail else 320)
+        self._responsive_detail.setStretch(0, 1 if stacked_detail else 3)
+        self._responsive_detail.setStretch(1, 0 if stacked_detail else 2)
+
     def init_ui(self):
         central = QWidget()
         central.setObjectName("appRoot")
-        self.setCentralWidget(central)
+        self.main_scroll = QScrollArea()
+        self.main_scroll.setObjectName("mainScroll")
+        self.main_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        self.main_scroll.setWidgetResizable(True)
+        self.main_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        self.setCentralWidget(self.main_scroll)
         self.setStyleSheet(THEME)
 
         root = QVBoxLayout(central)
         root.setContentsMargins(18, 14, 18, 14)
         root.setSpacing(14)
 
-        header = QHBoxLayout()
+        header = QBoxLayout(QBoxLayout.Direction.LeftToRight)
+        brand_row = QHBoxLayout()
         if not self.app_icon.isNull():
             brand_icon = QLabel()
             brand_icon.setPixmap(self.app_icon.pixmap(34, 34))
-            header.addWidget(brand_icon)
+            brand_row.addWidget(brand_icon)
         brand = QLabel("GameWallpaper")
         brand.setObjectName("brandTitle")
-        header.addWidget(brand)
-        header.addStretch()
+        brand_row.addWidget(brand)
+        brand_row.addStretch()
+        header.addLayout(brand_row, 1)
+        header_actions = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         self.monitor_label = QLabel(self.resolution_label())
         self.monitor_label.setObjectName("muted")
-        header.addWidget(self.monitor_label)
+        self.monitor_label.setWordWrap(True)
+        header_actions.addWidget(self.monitor_label)
+        self.setup_button = QPushButton(tr("Configura sfondi"))
+        header_actions.addWidget(self.setup_button)
         self.settings_button = QPushButton(tr('Impostazioni'))
-        header.addWidget(self.settings_button)
+        header_actions.addWidget(self.settings_button)
+        header.addLayout(header_actions)
         root.addLayout(header)
 
-        body = QHBoxLayout()
+        body = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         body.setSpacing(14)
         root.addLayout(body, 1)
 
@@ -516,7 +706,7 @@ class Launcher(QMainWindow):
         sidebar.addWidget(self.game_search)
         self.store_filter = QComboBox()
         self.store_filter.addItem(tr("Tutte le librerie"), None)
-        for store in STORES:
+        for store in (*available_stores(is_linux()), "manual"):
             self.store_filter.addItem(store_name({"store": store}), store)
         self.store_filter.currentIndexChanged.connect(lambda _: self.filter_games(self.game_search.text()))
         sidebar.addWidget(self.store_filter)
@@ -541,8 +731,9 @@ class Launcher(QMainWindow):
         self.association_status = QLabel("")
         self.association_status.setObjectName("associationStatus")
         self.association_status.setTextFormat(Qt.TextFormat.PlainText)
+        self.association_status.setWordWrap(True)
         main.addWidget(self.association_status)
-        detail = QHBoxLayout()
+        detail = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         detail.setSpacing(12)
 
         preview_card = QFrame()
@@ -560,7 +751,7 @@ class Launcher(QMainWindow):
         controls_scroll.setObjectName("controlsScroll")
         controls_scroll.setWidgetResizable(True)
         controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
-        controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         controls_scroll.setMinimumWidth(320)
         controls = QWidget()
         controls.setObjectName("controls")
@@ -622,7 +813,9 @@ class Launcher(QMainWindow):
 
         self.settings_dialog = QDialog(self)
         self.settings_dialog.setWindowTitle(tr('Impostazioni GameWallpaper'))
-        self.settings_dialog.resize(490, 530)
+        available = self.screen().availableGeometry() if self.screen() is not None else None
+        self.settings_dialog.resize(min(490, max(320, available.width() - 40)) if available else 490,
+                                    min(530, max(300, available.height() - 80)) if available else 530)
         settings_layout = QVBoxLayout(self.settings_dialog)
         settings_layout.setContentsMargins(16, 16, 16, 16)
         settings_layout.setSpacing(12)
@@ -645,7 +838,7 @@ class Launcher(QMainWindow):
         settings_scroll.setObjectName("settingsScroll")
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
         settings_scroll.setWidgetResizable(True)
-        settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
         settings_content = QWidget()
         settings_content.setObjectName("settingsContent")
         settings_sections = QVBoxLayout(settings_content)
@@ -666,10 +859,10 @@ class Launcher(QMainWindow):
         self.fit_mode.addItem(tr('Immagine intera (sfondo sfocato)'), "contain")
         self.fit_mode.setCurrentIndex(self.fit_mode.findData(self.config["fit_mode"]))
         self.fit_mode.setToolTip(tr('Vale solo per le copertine adattate, non per gli sfondi importati.'))
-        self.startup_check = QCheckBox(tr('Avvia con Windows in background'))
+        self.startup_check = QCheckBox(tr("Avvia all’accesso in background") if is_linux() else tr('Avvia con Windows in background'))
         try:
-            self.startup_check.setChecked(is_startup_enabled())
-        except (OSError, ImportError):
+            self.startup_check.setChecked(linux_startup.is_startup_enabled() if is_linux() else is_startup_enabled())
+        except (OSError, ImportError, ValueError):
             self.startup_check.setEnabled(False)
             self.startup_check.setToolTip(tr('Impossibile leggere le impostazioni di avvio.'))
         automation_layout.addWidget(self.auto_artwork)
@@ -682,7 +875,9 @@ class Launcher(QMainWindow):
         automation_layout.addWidget(resolution_label)
         self.resolution_choice = ResolutionPicker()
         self.populate_resolution_choices()
-        self.resolution_choice.setToolTip(tr("Automatico usa il monitor Windows selezionato, se disponibile. Per Wallpaper Engine scegli la risoluzione se il monitor non è identificabile."))
+        self.resolution_choice.setToolTip(
+            tr("Automatico usa il monitor selezionato, se disponibile.") if is_linux() else
+            tr("Automatico usa il monitor Windows selezionato, se disponibile. Per Wallpaper Engine scegli la risoluzione se il monitor non è identificabile."))
         automation_layout.addWidget(self.resolution_choice)
         settings_sections.addWidget(automation)
         display = QFrame()
@@ -697,9 +892,16 @@ class Launcher(QMainWindow):
         backend_label.setObjectName("muted")
         display_layout.addWidget(backend_label)
         self.backend_choice = QComboBox()
-        self.backend_choice.addItem(tr("Windows nativo (immagini statiche)"), "native")
-        self.backend_choice.addItem(tr("Wallpaper Engine (opzionale)"), "wallpaper_engine")
-        self.backend_choice.addItem(tr("Lively Wallpaper (sperimentale)"), "lively")
+        if is_linux():
+            self.backend_choice.addItem("swaybg (Wayland)", "swaybg")
+            self.backend_choice.addItem("awww (Wayland)", "awww")
+            self.backend_choice.addItem("KDE Plasma", "plasma")
+            self.backend_choice.addItem("GNOME", "gnome")
+            self.backend_choice.addItem("Xfce (X11)", "xfce")
+        else:
+            self.backend_choice.addItem(tr("Windows nativo (immagini statiche)"), "native")
+            self.backend_choice.addItem(tr("Wallpaper Engine (opzionale)"), "wallpaper_engine")
+            self.backend_choice.addItem(tr("Lively Wallpaper (sperimentale)"), "lively")
         self.backend_choice.setCurrentIndex(self.backend_choice.findData(self.config["wallpaper_backend"]))
         display_layout.addWidget(self.backend_choice)
         monitor_label = QLabel(tr("Monitor da gestire"))
@@ -720,6 +922,10 @@ class Launcher(QMainWindow):
         self.monitor_choice.currentIndexChanged.connect(self.update_monitor_apply)
         self.refresh_monitor_choices()
         display_layout.addWidget(self.startup_check)
+        if is_linux():
+            dependencies = QPushButton(tr("Compatibilità e dipendenze"))
+            dependencies.clicked.connect(self.open_dependency_help)
+            display_layout.addWidget(dependencies)
         self.animations_check = QCheckBox(tr('Abilita animazioni dell’interfaccia'))
         self.animations_check.setChecked(self.config["ui_animations"])
         self.animations_check.setToolTip(tr('Transizioni brevi solo quando la finestra è visibile.'))
@@ -733,7 +939,8 @@ class Launcher(QMainWindow):
         title = QLabel(tr("Gestione librerie"))
         title.setObjectName("sectionTitle")
         library_layout.addWidget(title)
-        hint = QLabel(tr("Rilevamento locale dei giochi installati. Aggiungi cartelle se un gioco non compare."))
+        hint = QLabel(tr("Rilevamento locale dei giochi installati. Per i launcher non Steam aggiungi la cartella dei metadati, non quella dei giochi.") if is_linux() else
+                      tr("Rilevamento locale dei giochi installati. Aggiungi cartelle se un gioco non compare."))
         hint.setWordWrap(True)
         hint.setObjectName("muted")
         library_layout.addWidget(hint)
@@ -742,7 +949,7 @@ class Launcher(QMainWindow):
         self.library_stack = QStackedWidget()
         library_layout.addWidget(self.library_store_choice)
         library_layout.addWidget(self.library_stack)
-        for store, name in DISCOVERY_STORES.items():
+        for store, name in available_stores(is_linux()).items():
             self.library_store_choice.addItem(name, store)
             panel = QWidget()
             layout = QVBoxLayout(panel)
@@ -820,6 +1027,14 @@ class Launcher(QMainWindow):
         detail.addWidget(controls_scroll, 2)
         main.addLayout(detail, 1)
         body.addLayout(main, 3)
+        self._responsive_header = header
+        self._responsive_header_actions = header_actions
+        self._responsive_library = library
+        self._responsive_detail = detail
+        self._responsive_controls = controls_scroll
+        self._responsive_body = body
+        self.main_scroll.setWidget(central)
+        self.update_responsive_layout(self.width())
 
     def populate_library_settings(self):
         for store, (automatic, folders) in self.library_settings.items():
@@ -844,12 +1059,12 @@ class Launcher(QMainWindow):
 
     def add_manual_game(self):
         raw, _ = QFileDialog.getOpenFileName(self.settings_dialog, tr("Seleziona eseguibile del gioco"),
-                                             "", tr("Eseguibili Windows (*.exe)"))
+                                             "", tr("Tutti i file (*)") if is_linux() else tr("Eseguibili Windows (*.exe)"))
         if not raw:
             return
         try:
             path = Path(raw).resolve(strict=True)
-            if path.suffix.casefold() != ".exe" or not path.is_file():
+            if not executable_path_allowed(path, "linux" if is_linux() else "win32", existing=True):
                 return
         except (OSError, ValueError, RuntimeError):
             return
@@ -883,9 +1098,10 @@ class Launcher(QMainWindow):
 
     def apply_library_settings(self):
         settings = normalize_library_settings({
-            store: {"auto_detect": automatic.isChecked(),
+            **self.config["game_libraries"],
+            **{store: {"auto_detect": automatic.isChecked(),
                     "additional_paths": [folders.item(i).text() for i in range(folders.count())]}
-            for store, (automatic, folders) in self.library_settings.items()
+            for store, (automatic, folders) in self.library_settings.items()}
         })
         self.refresh_libraries(settings=settings, manual=normalize_manual_games(self.manual_games_from_ui()))
 
@@ -940,7 +1156,7 @@ class Launcher(QMainWindow):
         self.start_cover_download()
 
     def update_library_counts(self):
-        counts = {store: sum(g.get("store", "steam") == store for g in self.detector.games) for store in STORES}
+        counts = {store: sum(g.get("store", "steam") == store for g in self.detector.games) for store in (*available_stores(is_linux()), "manual")}
         self.library_status.setText(" · ".join(
             f"{store_name({'store': store})}: {count}" for store, count in counts.items()))
 
@@ -1016,8 +1232,11 @@ class Launcher(QMainWindow):
 
     def monitor_games(self):
         try:
-            status = self.session.tick(self.config["games"])
-            self.check_artwork_jobs()
+            if is_linux() and self.recovery_pending:
+                status = tr("Ripristino in sospeso. Apri Compatibilità e dipendenze.")
+            else:
+                status = self.session.tick(self.config["games"])
+                self.check_artwork_jobs()
         except LivelyPending as pending:
             status = str(pending)
         except Exception as error:
@@ -1144,10 +1363,10 @@ class Launcher(QMainWindow):
         if size := normalize_artwork_size(preferred):
             return size
         target = None
-        if self.config["wallpaper_backend"] in ("native", "lively") and self.engine is not None:
+        if self.config["wallpaper_backend"] in ("native", "lively", *LINUX_BACKENDS) and self.engine is not None:
             try:
                 monitor = next((m for m in self.engine.available_monitors()
-                                if m.id == self.config["native_monitor" if self.config["wallpaper_backend"] == "native" else "lively_monitor"]), None)
+                                if m.id == self.config[BACKEND_MONITOR_KEYS[self.config["wallpaper_backend"]]]), None)
                 if monitor is not None:
                     target = (monitor.width, monitor.height)
             except (OSError, ValueError, TypeError):
@@ -1181,7 +1400,7 @@ class Launcher(QMainWindow):
 
     def resolution_label(self):
         w, h = self.output_size
-        backend = {"native": "Windows", "wallpaper_engine": "Wallpaper Engine", "lively": "Lively Wallpaper"}[self.config["wallpaper_backend"]]
+        backend = BACKEND_NAMES[self.config["wallpaper_backend"]]
         return f"{backend}  ·  {w} × {h}"
 
     def save_resolution_preferences(self, *_):
@@ -1394,7 +1613,39 @@ class Launcher(QMainWindow):
             self.update_wallpaper_preview()
         self.update_artwork_buttons()
 
+    @staticmethod
+    def linux_screens():
+        screens = {}
+        for screen in QApplication.screens():
+            geometry = screen.geometry()
+            scale = screen.devicePixelRatio()
+            screens[screen.name()] = Monitor(screen.name(), geometry.x(), geometry.y(),
+                                             round(geometry.width() * scale),
+                                             round(geometry.height() * scale))
+        return screens
+
+    @staticmethod
+    def linux_logical_screens():
+        result = {}
+        for screen in QApplication.screens():
+            g = screen.geometry()
+            result[screen.name()] = (g.x(), g.y(), g.width(), g.height())
+        return result
+
     def create_backend(self, kind, monitor=None):
+        if is_linux():
+            if kind not in linux_desktop_backends(QApplication.platformName()):
+                raise OSError(tr("Motore non compatibile con la sessione desktop Linux."))
+            selected = self.config[BACKEND_MONITOR_KEYS[kind]] if monitor is None else monitor
+            if kind == "swaybg":
+                return SwaybgWallpaper(selected, screens=self.linux_screens)
+            if kind == "awww":
+                return AwwwWallpaper(selected, self.state_dir, screens=self.linux_screens)
+            if kind == "plasma":
+                return PlasmaWallpaper(selected, self.state_dir, screens=self.linux_screens,
+                                       logical_screens=self.linux_logical_screens)
+            native = {"gnome": GnomeWallpaper, "xfce": XfceWallpaper}[kind]
+            return native(selected, self.state_dir, screens=self.linux_screens)
         if kind == "native":
             return WindowsWallpaper(self.config["native_monitor"] if monitor is None else monitor,
                                     self.state_dir)
@@ -1410,16 +1661,18 @@ class Launcher(QMainWindow):
 
     def refresh_monitor_choices(self, *_):
         kind = self.backend_choice.currentData()
-        key = {"native": "native_monitor", "lively": "lively_monitor", "wallpaper_engine": "monitor"}[kind]
+        key = BACKEND_MONITOR_KEYS[kind]
         selected = self.config[key]
         options = []
         unavailable = False
         try:
             engine = self.create_backend(kind)
-            if kind in ("native", "lively"):
+            if kind in ("native", "lively", *LINUX_BACKENDS):
                 options = [(m.id, tr("Schermo {v0} × {v1} · ({v2}, {v3})",
                                     v0=m.width, v1=m.height, v2=m.x, v3=m.y))
                            for m in engine.available_monitors()]
+                if kind in LINUX_BACKENDS:
+                    options = [(value, f"{label} · {value}") for value, label in options]
             else:
                 options = [(index, tr("Monitor {v0}", v0=index)) for index in engine.available_monitors()]
         except (OSError, ValueError, KeyError, TypeError) as error:
@@ -1436,7 +1689,15 @@ class Launcher(QMainWindow):
         idx = self.monitor_choice.findData(selected) if selected is not None else 0
         self.monitor_choice.setCurrentIndex(max(0, idx))
         self.monitor_choice.blockSignals(False)
-        if kind == "lively":
+        if kind == "swaybg":
+            hint = tr("swaybg crea uno sfondo temporaneo sul monitor selezionato. Il desktop originale rimane invariato. Esegui prima il test di compatibilità Wayland.")
+        elif kind == "awww":
+            hint = tr("awww deve essere già in esecuzione su Wayland con uno sfondo statico indipendente. Non viene avviato da GameWallpaper.")
+        elif kind == "gnome":
+            hint = tr("GNOME supporta lo sfondo nativo solo con un monitor collegato.")
+        elif kind in ("plasma", "xfce"):
+            hint = tr("Il supporto nativo Linux è sperimentale. Verifica il ripristino dello sfondo alla chiusura del gioco.")
+        elif kind == "lively":
             hint = tr("Avvia Lively (installer), chiudi Wallpaper Engine e assegna uno sfondo indipendente al monitor.")
         elif unavailable:
             hint = tr("Motore degli sfondi non disponibile. Installa Wallpaper Engine o scegli Windows nativo.")
@@ -1448,12 +1709,12 @@ class Launcher(QMainWindow):
         self.update_monitor_apply()
 
     def update_monitor_apply(self, *_):
-        self.monitor_apply.setEnabled(self.monitor_choice.currentData() in self.available_monitor_ids)
+        self.monitor_apply.setEnabled(not self.recovery_pending and self.monitor_choice.currentData() in self.available_monitor_ids)
 
     def apply_monitor(self):
         kind = self.backend_choice.currentData()
         monitor = self.monitor_choice.currentData()
-        key = {"native": "native_monitor", "lively": "lively_monitor", "wallpaper_engine": "monitor"}[kind]
+        key = BACKEND_MONITOR_KEYS[kind]
         if monitor is None or monitor not in self.available_monitor_ids:
             return
         if kind == self.config["wallpaper_backend"] and monitor == self.config[key] and self.engine is not None:
@@ -1462,21 +1723,27 @@ class Launcher(QMainWindow):
             tr("Ripristinare lo sfondo precedente e gestire solo il monitor selezionato?"))
         if answer != QMessageBox.StandardButton.Yes:
             return
+        self.commit_wallpaper_target(kind, monitor)
+
+    def commit_wallpaper_target(self, kind, monitor, *, ready_only=False):
+        key = BACKEND_MONITOR_KEYS[kind]
+        if is_linux() and self.recovery_pending:
+            self.open_dependency_help()
+            return False
         try:
             engine = self.create_backend(kind, monitor)
-            # Never apply to a stale monitor enumeration.
-            monitors = engine.available_monitors()
-            ids = {m.id for m in monitors} if kind in ("native", "lively") else set(monitors)
-            if monitor not in ids:
-                raise OSError(tr("Seleziona un monitor Windows collegato nelle impostazioni."))
+            # Recheck at confirmation, without changing desktop state.
+            monitors = engine.setup_monitors() if ready_only else engine.available_monitors()
+            if monitor not in monitor_ids(monitors):
+                raise OSError(tr("Seleziona un monitor Linux collegato nelle impostazioni.") if is_linux() else tr("Seleziona un monitor Windows collegato nelle impostazioni."))
             self.session.restore()
         except Exception as error:
             LOGGER.warning("Wallpaper backend switch cancelled: %s", type(error).__name__)
             QMessageBox.warning(self, tr("Cambio monitor"), str(error))
-            return
+            return False
         if not self.write_config({**self.config, "wallpaper_backend": kind, key: monitor}):
             self.artwork_status.setText(tr("Impossibile salvare il monitor."))
-            return
+            return False
         self.engine = engine
         self.session.engine = engine
         self.update_automatic_resolution()
@@ -1484,18 +1751,77 @@ class Launcher(QMainWindow):
         self.update_artwork_buttons()
         self.artwork_status.setText(tr("Motore e monitor salvati."))
         LOGGER.info("Wallpaper backend changed: %s", kind)
+        return True
+
+    def open_dependency_help(self):
+        if not is_linux():
+            return
+        dialog = QDialog(self)
+        dialog.setWindowTitle(tr("Compatibilità e dipendenze"))
+        dialog.setMinimumWidth(440)
+        layout = QVBoxLayout(dialog)
+        if self.recovery_pending:
+            warning = QLabel(tr("Ripristino in sospeso. Apri Compatibilità e dipendenze.") +
+                             " · " + ", ".join(BACKEND_NAMES[kind] for kind in self.recovery_pending))
+            warning.setWordWrap(True)
+            layout.addWidget(warning)
+            retry = QPushButton(tr("Riprova il ripristino"))
+            def retry_recovery():
+                self.recovery_pending = recover_pending(self.state_dir, self.create_backend)
+                self.refresh_monitor_choices()
+                if not self.recovery_pending:
+                    dialog.accept()
+                else:
+                    QMessageBox.information(dialog, "GameWallpaper",
+                        tr("Ripristino non ancora possibile. Verifica lo sfondo e il monitor originali."))
+            retry.clicked.connect(retry_recovery)
+            layout.addWidget(retry)
+            folder = QPushButton(tr("Apri cartella di recupero"))
+            folder.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.state_dir))))
+            layout.addWidget(folder)
+        compatible = linux_desktop_backends(QApplication.platformName())
+        if not compatible:
+            label = QLabel(tr("Motore non compatibile con la sessione desktop Linux."))
+            label.setWordWrap(True)
+            layout.addWidget(label)
+        for kind in compatible:
+            missing = missing_commands(kind)
+            label = QLabel(BACKEND_NAMES[kind] + " — " + (
+                tr("Comandi mancanti: {v0}", v0=" / ".join(missing)) if missing else
+                tr("Comandi disponibili; verifica il motore e lo sfondo originale.")))
+            label.setWordWrap(True)
+            layout.addWidget(label)
+            command = install_suggestion(kind, QApplication.platformName())
+            if command:
+                command_label = QLabel(command)
+                command_label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+                layout.addWidget(command_label)
+                copy = QPushButton(tr("Copia comando"))
+                copy.clicked.connect(lambda _, cmd=command: QApplication.clipboard().setText(cmd))
+                layout.addWidget(copy)
+        close = QPushButton(tr("Chiudi"))
+        close.clicked.connect(dialog.accept)
+        layout.addWidget(close)
+        explanation = QLabel(tr("Installa i componenti mancanti con il gestore pacchetti della tua distribuzione. GameWallpaper non esegue questi comandi."))
+        explanation.setWordWrap(True)
+        layout.addWidget(explanation)
+        dialog.exec()
+        self.refresh_monitor_choices()
 
     def save_startup(self, enabled):
+        read = linux_startup.is_startup_enabled if is_linux() else is_startup_enabled
+        write = linux_startup.set_startup_enabled if is_linux() else set_startup_enabled
         try:
-            set_startup_enabled(enabled, sys.executable, self.base_dir / "launcher.py", frozen=getattr(sys, "frozen", False))
+            write(enabled, sys.executable, self.base_dir / "launcher.py", frozen=getattr(sys, "frozen", False))
             self.artwork_status.setText(
-                tr('Avvio automatico con Windows attivato.') if enabled else tr('Avvio automatico disattivato.')
+                (tr("Avvio automatico all’accesso attivato.") if is_linux() else
+                 tr('Avvio automatico con Windows attivato.')) if enabled else tr('Avvio automatico disattivato.')
             )
-        except (OSError, ImportError):
+        except (OSError, ImportError, ValueError):
             self.startup_check.blockSignals(True)
             try:
-                self.startup_check.setChecked(is_startup_enabled())
-            except (OSError, ImportError):
+                self.startup_check.setChecked(read())
+            except (OSError, ImportError, ValueError):
                 self.startup_check.setChecked(False)
             finally:
                 self.startup_check.blockSignals(False)
@@ -1669,6 +1995,9 @@ def packaged_smoke_test():
 
 
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "--swaybg-child" and is_linux():
+        from swaybg_child import main as renderer_main
+        return renderer_main(sys.argv[2:])
     if "--smoke-test" in sys.argv:
         return packaged_smoke_test()
     minimized = "--minimized" in sys.argv
@@ -1690,10 +2019,12 @@ def main():
         return 1
     try:
         setup_logging(state_dir)
-        LOGGER.info("Avvio GameWallpaper 1.0.0")
+        LOGGER.info("Avvio GameWallpaper 1.1.0-beta.1")
         window = Launcher()
-        if not minimized or window.tray_icon is None:
+        if not minimized or window.tray_icon is None or window.recovery_pending:
             window.show()
+            if not minimized or window.recovery_pending:
+                QTimer.singleShot(0, window.show_setup_if_needed)
         return app.exec()
     except Exception as error:
         LOGGER.warning("Avvio non riuscito: %s", type(error).__name__)

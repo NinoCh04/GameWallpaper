@@ -6,6 +6,7 @@ from unittest.mock import Mock, patch
 
 from app_config import normalize_manual_games, load_config, write_config
 from game_detector import GameDetector
+from discovery_context import DiscoveryContext
 from game_libraries import DISCOVERY_STORES, EpicLibrary, valid_game_id
 from other_libraries import (
     UbisoftLibrary, EALibrary, BattleNetLibrary, XboxLibrary, ManualLibrary,
@@ -171,12 +172,12 @@ class AdditionalLibrariesTests(unittest.TestCase):
     def test_automatic_uninstall_query_single_and_default_adapters(self):
         preferences = {store: {"auto_detect": False} for store in DISCOVERY_STORES}
         with patch("game_detector.uninstall_records", return_value=[]) as query:
-            detector = GameDetector(self.root, preferences=preferences)
+            detector = GameDetector(self.root, preferences=preferences, context=DiscoveryContext(platform="win32"))
             query.assert_not_called()
             self.assertEqual(len(detector.libraries), 8)
             self.assertEqual(detector.games, [])
         preferences["ubisoft"]["auto_detect"] = True
         with patch("game_detector.uninstall_records", return_value=[]) as query, \
                 patch("other_libraries.registry_subkeys", return_value=[]):
-            GameDetector(self.root, preferences=preferences)
+            GameDetector(self.root, preferences=preferences, context=DiscoveryContext(platform="win32"))
             query.assert_called_once()

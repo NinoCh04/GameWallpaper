@@ -6,9 +6,12 @@ import os
 import sys
 import tempfile
 from pathlib import Path
+from platform_support import is_linux, xdg_directory, executable_path_allowed, linux_default_backend
 
 
 def state_directory():
+    if is_linux():
+        return xdg_directory(os.environ, "XDG_DATA_HOME", Path.home() / ".local/share") / "gamewallpaper"
     return Path(os.environ.get("LOCALAPPDATA") or Path.home() / "AppData" / "Local") / "GameWallpaper"
 
 
@@ -75,7 +78,7 @@ def normalize_library_settings(value):
     return result
 
 
-def normalize_manual_games(value):
+def normalize_manual_games(value, platform=None):
     """User-selected executable paths are data, never commands or launch arguments."""
     result = []
     seen = set()
@@ -90,7 +93,7 @@ def normalize_manual_games(value):
                 or len(raw) > 4096 or "\x00" in raw):
             continue
         path = Path(raw.strip())
-        if not path.is_absolute() or path.suffix.casefold() != ".exe":
+        if not executable_path_allowed(path, platform):
             continue
         key = os.path.normcase(os.path.normpath(str(path)))
         if key not in seen:
@@ -101,7 +104,7 @@ def normalize_manual_games(value):
 
 def default_config():
     return {
-        "monitor": 1, "wallpaper_backend": "native", "native_monitor": None, "lively_monitor": None, "check_interval": 3, "games": {}, "previous_artwork": {}, "artwork_disabled": [],
+        "monitor": 1, "wallpaper_backend": linux_default_backend() if is_linux() else "native", "native_monitor": None, "lively_monitor": None, "linux_monitor": None, "swaybg_monitor": None, "gnome_monitor": None, "plasma_monitor": None, "xfce_monitor": None, "check_interval": 3, "games": {}, "previous_artwork": {}, "artwork_disabled": [],
         "game_libraries": normalize_library_settings(None), "manual_games": [],
         "auto_artwork": True, "fit_mode": "fill", "artwork_size": None, "ui_animations": True, "language": "en",
     }
@@ -120,10 +123,10 @@ def read_config(path, legacy=False):
     # Existing users keep their Wallpaper Engine selection and numeric index.
     # A Windows monitor device ID is never inferred from that index.
     if "wallpaper_backend" not in data:
-        config["wallpaper_backend"] = "wallpaper_engine"
-    if config["wallpaper_backend"] not in ("native", "wallpaper_engine", "lively"):
+        config["wallpaper_backend"] = linux_default_backend() if is_linux() else "wallpaper_engine"
+    if config["wallpaper_backend"] not in ("native", "wallpaper_engine", "lively", "awww", "swaybg", "gnome", "plasma", "xfce"):
         raise ValueError(tr("Motore degli sfondi non valido."))
-    for monitor_key in ("native_monitor", "lively_monitor"):
+    for monitor_key in ("native_monitor", "lively_monitor", "linux_monitor", "swaybg_monitor", "gnome_monitor", "plasma_monitor", "xfce_monitor"):
         monitor = config[monitor_key]
         if monitor is not None and (not isinstance(monitor, str) or not monitor.strip()
                                     or len(monitor) > 4096 or "\x00" in monitor):

@@ -46,7 +46,7 @@ class DiscoveryPortabilityTests(unittest.TestCase):
             "AppName": "demo", "DisplayName": "Epic demo",
             "InstallLocation": str(epic_game), "LaunchExecutable": "game.exe",
         }), encoding="utf-8")
-        context = DiscoveryContext(environment={"SystemDrive": str(volume)}, registry_reader=lambda *args: [])
+        context = DiscoveryContext(platform="win32", environment={"SystemDrive": str(volume)}, registry_reader=lambda *args: [])
         with patch.dict("sys.modules", {"winreg": None}):
             self.assertEqual(default_steam_path(context), steam)
             settings = {store: {"auto_detect": store in ("steam", "epic")} for store in DISCOVERY_STORES}
@@ -56,7 +56,7 @@ class DiscoveryPortabilityTests(unittest.TestCase):
 
     @unittest.skipUnless(os.name == "nt", "Windows drive-letter semantics")
     def test_windows_drive_letter_fallback_never_assumes_c(self):
-        context = DiscoveryContext(environment={"SystemDrive": "D:"})
+        context = DiscoveryContext(platform="win32", environment={"SystemDrive": "D:"})
         self.assertEqual(context.program_data_root(), Path("D:/ProgramData"))
         self.assertEqual(context.program_files_roots(),
                          (Path("D:/Program Files (x86)"), Path("D:/Program Files")))
@@ -75,7 +75,7 @@ class DiscoveryPortabilityTests(unittest.TestCase):
             raise FileNotFoundError()
         registry.OpenKey.side_effect = open_key
         registry.QueryValueEx.return_value = (str(registered), 1)
-        context = DiscoveryContext(environment={"ProgramFiles": str(program)})
+        context = DiscoveryContext(platform="win32", environment={"ProgramFiles": str(program)})
         with patch.dict("sys.modules", {"winreg": registry}):
             self.assertEqual(default_steam_path(context), registered)
         self.assertNotEqual(registered, fallback)
@@ -92,7 +92,7 @@ class DiscoveryPortabilityTests(unittest.TestCase):
             f'"libraryfolders" {{ "1" {{ "path" "{escaped}" }} "2" {{ "path" "relative" }} }}',
             encoding="utf-8")
         detector = GameDetector(steam_path=primary, libraries=[
-            SteamLibrary(primary, additional_paths=[second, offline], context=DiscoveryContext(environment={}))
+            SteamLibrary(primary, additional_paths=[second, offline], context=DiscoveryContext(platform="win32", environment={}))
         ])
         self.assertEqual({g["path"] for g in detector.games}, {first_game, second_game})
         self.assertEqual(detector.discovery_reports[0].skipped["invalid_location"], 1)
@@ -109,16 +109,16 @@ class DiscoveryPortabilityTests(unittest.TestCase):
         write_config(config_path, config)
         restored = load_config(config_path)
         with patch.dict("sys.modules", {"winreg": None}):
-            detector = GameDetector(preferences=restored["game_libraries"], context=DiscoveryContext(environment={}))
+            detector = GameDetector(preferences=restored["game_libraries"], context=DiscoveryContext(platform="win32", environment={}))
             self.assertEqual(detector.games, [])
             self.assertEqual(restored["game_libraries"]["steam"]["additional_paths"], [str(offline)])
             game = self.steam_game(offline)
-            refreshed = GameDetector(preferences=restored["game_libraries"], context=DiscoveryContext(environment={}))
+            refreshed = GameDetector(preferences=restored["game_libraries"], context=DiscoveryContext(platform="win32", environment={}))
         self.assertEqual(refreshed.games[0]["path"], game)
         self.assertEqual(restored["games"]["42"], "wallpaper.jpg")
 
     def test_no_client_root_does_not_break_other_stores_or_local_artwork(self):
-        context = DiscoveryContext(environment={}, registry_reader=lambda *args: [])
+        context = DiscoveryContext(platform="win32", environment={}, registry_reader=lambda *args: [])
         root = self.folder("Independent Epic folder")
         (root / "game.exe").touch()
         with patch.dict("sys.modules", {"winreg": None}):
@@ -139,7 +139,7 @@ class DiscoveryPortabilityTests(unittest.TestCase):
         self.steam_game(steam, "42")
         (steam / "steamapps/appmanifest_43.acf").write_bytes(b"x" * 257)
         (steam / "steamapps/libraryfolders.vdf").write_bytes(b"x" * 257)
-        context = DiscoveryContext(max_manifest_bytes=256)
+        context = DiscoveryContext(max_manifest_bytes=256, environment={})
         detector = GameDetector(steam_path=steam, libraries=[SteamLibrary(steam, context=context)])
         self.assertEqual([game["appid"] for game in detector.games], ["42"])
         self.assertEqual(detector.discovery_reports[0].skipped["oversized_manifest"], 2)

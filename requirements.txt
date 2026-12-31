@@ -6,3 +6,6 @@ Pillow>=13.0,<14
 
 opencv-python-headless>=4.10,<5
 numpy>=1.26,<3
+
+# Linux-only: read Lutris and Bottles game metadata safely.
+PyYAML>=6.0.3,<7; sys_platform == "linux"

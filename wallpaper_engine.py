@@ -106,6 +106,13 @@ class WallpaperEngine:
                 result.append(int(key[7:]))
         return sorted(set(result))
 
+    def setup_monitors(self):
+        self._require_running()
+        wallpapers = self._selected_wallpapers()
+        return [index for index in self.available_monitors()
+                if (path := wallpapers.get(f"Monitor{index}", {}).get("file"))
+                and Path(path).is_file()]
+
     def get_wallpaper(self):
         self._require_running()
         wallpapers = self._selected_wallpapers()

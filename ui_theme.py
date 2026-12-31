@@ -20,7 +20,7 @@ QFrame#operationCard {
     border: 1px solid #3c5264;
     border-radius: 12px;
 }
-QWidget#controls, QScrollArea#controlsScroll,
+QScrollArea#mainScroll, QWidget#controls, QScrollArea#controlsScroll,
 QWidget#settingsContent, QScrollArea#settingsScroll {
     background: #111720;
     border: none;

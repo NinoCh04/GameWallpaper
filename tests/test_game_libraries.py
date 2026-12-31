@@ -4,6 +4,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, MagicMock, patch
 
+from discovery_context import DiscoveryContext
 from game_detector import GameDetector
 from game_libraries import SteamLibrary, EpicLibrary, GogLibrary, valid_game_id, gog_registry_entries, epic_registry_entries, epic_id, custom_games, UNINSTALL_KEY, DISCOVERY_STORES
 from wallpaper_session import WallpaperSession
@@ -57,7 +58,7 @@ class LibraryTests(unittest.TestCase):
         registry = [("42", "GOG demo", str(gog_path)), ("42", "Duplicate", str(gog_path)),
                     ("../42", "Invalid", str(gog_path)), ("43", "Gone", str(self.root / "gone"))]
         self.manifest("valid.item")
-        detector = GameDetector(steam, [SteamLibrary(steam, GameDetector.EXCLUDED_APP_IDS),
+        detector = GameDetector(steam, [SteamLibrary(steam, GameDetector.EXCLUDED_APP_IDS, context=DiscoveryContext(environment={})),
                                        self.epic, GogLibrary(registry, uninstall_entries=[])])
         self.assertEqual(len(detector.games), 3)
         self.assertEqual({g["store"] for g in detector.games}, {"steam", "epic", "gog"})

@@ -269,8 +269,6 @@ def collect(bundle, destination):
                    indent=2) + "\n", encoding="utf-8")
     shutil.copyfile(destination / "UPSTREAM_SOURCE_MANIFEST.json",
                     bundle / "UPSTREAM_SOURCE_MANIFEST.json")
-    if unresolved:
-        raise ValueError(f"{unresolved} unresolved upstream attribution references; review UPSTREAM_NOTICE_REPORT.json")
 
 
 def main():

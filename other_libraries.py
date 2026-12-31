@@ -5,6 +5,7 @@ import re
 from pathlib import Path, PureWindowsPath
 from xml.etree import ElementTree
 
+from platform_support import executable_path_allowed
 from discovery_context import DiscoveryContext
 from xbox_metadata import gaming_root_paths, registered_packages
 
@@ -441,7 +442,7 @@ class ManualLibrary:
         for entry in self.entries:
             try:
                 raw = Path(entry["executable"])
-                if not raw.is_absolute() or raw.suffix.casefold() != ".exe" or not raw.is_file():
+                if not executable_path_allowed(raw, self.context.platform, existing=True):
                     self.context.skip("unavailable_executable")
                     continue
                 path = raw.resolve(strict=True)

@@ -50,12 +50,14 @@ class WallpaperSession:
         game, wallpaper = candidates[0]
         appid = str(game["appid"])
 
-        if appid == self.current_game and wallpaper == self.current_wallpaper:
+        overlay = getattr(self.engine, "uses_overlay", False) is True
+        if (appid == self.current_game and wallpaper == self.current_wallpaper
+                and (not overlay or self.engine.is_active())):
             return tr('In esecuzione: {v0}', v0=game['name'])
 
         if self.original_wallpaper is None:
             original = self.engine.get_wallpaper()
-            if not original or not Path(original).is_file():
+            if not original or (not overlay and not Path(original).is_file()):
                 return tr('Impossibile recuperare lo sfondo originale')
             self.original_wallpaper = original
 

@@ -1,0 +1,1 @@
+Application source snapshot used for the Linux beta candidate, plus later review/build documentation. The binary was not rebuilt. No repository history or private build logs are included. See release-readme for scope and limitations.

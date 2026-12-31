@@ -18,7 +18,7 @@ class DiscoveryDiagnosticsTests(unittest.TestCase):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.root = Path(temporary.name).resolve()
-        self.context = DiscoveryContext(environment={}, volume_roots_provider=lambda: [], package_reader=lambda: [])
+        self.context = DiscoveryContext(platform="win32", environment={}, volume_roots_provider=lambda: [], package_reader=lambda: [])
 
     def folder(self, name):
         path = self.root / name

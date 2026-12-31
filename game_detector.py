@@ -7,6 +7,9 @@ from discovery_diagnostics import DiscoveryReport
 
 import psutil
 
+from platform_support import is_linux
+from linux_processes import process_executables
+from linux_libraries import LinuxEpicLibrary, LinuxGogLibrary, LinuxAmazonLibrary, LinuxEALibrary, LinuxUbisoftLibrary, LinuxBattleNetLibrary, LutrisLibrary, BottlesLibrary, RUNTIME_PROGRAMS, bnet_helper
 from app_logging import LOGGER
 from game_libraries import SteamLibrary, EpicLibrary, GogLibrary, default_steam_path, is_helper_executable, STORES
 from app_config import normalize_library_settings, normalize_manual_games
@@ -23,6 +26,19 @@ class GameDetector:
         self._shared_registry_report = None
         if libraries is not None:
             self.libraries = tuple(libraries)
+        elif is_linux(self.discovery_context.platform):
+            self.libraries = (
+                SteamLibrary(self.steam_path, self.EXCLUDED_APP_IDS, context=self.discovery_context, **settings["steam"]),
+                LinuxEpicLibrary(context=self.discovery_context, **settings["epic"]),
+                LinuxGogLibrary(context=self.discovery_context, **settings["gog"]),
+                LinuxAmazonLibrary(context=self.discovery_context, **settings["amazon"]),
+                LinuxEALibrary(context=self.discovery_context, lutris_paths=settings["lutris"]["additional_paths"], **settings["ea"]),
+                LinuxUbisoftLibrary(context=self.discovery_context, lutris_paths=settings["lutris"]["additional_paths"], **settings["ubisoft"]),
+                LinuxBattleNetLibrary(context=self.discovery_context, lutris_paths=settings["lutris"]["additional_paths"], **settings["bnet"]),
+                LutrisLibrary(context=self.discovery_context, **settings["lutris"]),
+                BottlesLibrary(context=self.discovery_context, **settings["bottles"]),
+                ManualLibrary(normalize_manual_games(manual_games, self.discovery_context.platform), context=self.discovery_context),
+            )
         else:
             # Enumerate uninstall metadata once per refresh, not once per launcher.
             uninstall = []
@@ -47,7 +63,7 @@ class GameDetector:
                 EALibrary(uninstall=uninstall, context=self.discovery_context, **settings["ea"]),
                 BattleNetLibrary(uninstall=uninstall, context=self.discovery_context, **settings["bnet"]),
                 XboxLibrary(context=self.discovery_context, **settings["xbox"]),
-                ManualLibrary(normalize_manual_games(manual_games), context=self.discovery_context),
+                ManualLibrary(normalize_manual_games(manual_games, self.discovery_context.platform), context=self.discovery_context),
             )
         self.games = self.load_games()
 
@@ -71,8 +87,18 @@ class GameDetector:
                     for game in (() if cancelled else library.games()):
                         if isinstance(context, DiscoveryContext) and context.is_cancelled():
                             break
-                        key = (game["store"], game.get("executable") if game["store"] == "manual" else game["path"])
-                        if key in paths or game["appid"] in games:
+                        linux = is_linux(self.discovery_context.platform)
+                        exact = game.get("executable")
+                        key = (game["store"], exact if game["store"] == "manual" or
+                               (linux and exact is not None) else game["path"])
+                        duplicate = linux and game["store"] in ("lutris", "bottles") and exact is not None and any(
+                            other["store"] != "manual" and (
+                                exact in other.get("executables", (other.get("executable"),)) or (
+                                    other.get("executable") is None
+                                    and other["name"].casefold() == game["name"].casefold()
+                                    and exact.is_relative_to(other["path"])))
+                            for other in games.values())
+                        if key in paths or game["appid"] in games or duplicate:
                             report.duplicates += 1
                             continue
                         games[game["appid"]] = game
@@ -100,21 +126,40 @@ class GameDetector:
                 executable = process.info["exe"]
                 if not executable:
                     continue
-                path = Path(executable).resolve()
-                helper = is_helper_executable(path.name)
-                deepest = None
-                for game in games:
-                    if helper and game["store"] != "manual":
-                        continue
-                    if "executable" in game or "executables" in game:
-                        candidates = game.get("executables", (game.get("executable"),))
-                        if path in candidates:
-                            detected[game["appid"]] = game
-                    elif path.is_relative_to(game["path"]):
-                        depth = len(game["path"].parts)
-                        if deepest is None or depth == deepest:
-                            deepest = depth
-                            detected[game["appid"]] = game
+                paths = (process_executables(process, executable) if is_linux(self.discovery_context.platform)
+                         else (Path(executable).resolve(),))
+                for path in paths:
+                    helper = is_helper_executable(path.name) or (
+                        is_linux(self.discovery_context.platform) and path.stem.casefold() in RUNTIME_PROGRAMS)
+                    deepest = None
+                    # Exact matches take precedence over a store directory fallback.
+                    exact_matches = [g for g in games if path in g.get("executables", (g.get("executable"),))]
+                    fallback = [g for g in games if path.is_relative_to(g.get("runtime_root", g["path"]))]
+                    fallback_depth = max((len(g.get("runtime_root", g["path"]).parts) for g in fallback), default=0)
+                    owners = [g for g in fallback if len(g.get("runtime_root", g["path"]).parts) == fallback_depth]
+                    for game in games:
+                        if (is_linux(self.discovery_context.platform) and game["store"] == "bnet"
+                                and path.is_relative_to(game["path"])
+                                and bnet_helper(path.relative_to(game["path"]))):
+                            continue
+                        if helper and game["store"] != "manual":
+                            continue
+                        if "executable" in game or "executables" in game:
+                            candidates = game.get("executables", (game.get("executable"),))
+                            if path in candidates:
+                                detected[game["appid"]] = game
+                            elif (is_linux(self.discovery_context.platform) and not helper
+                                  and not exact_matches and len(owners) == 1 and owners[0] is game
+                                  and game.get("runtime_root") is not None
+                                  and path.suffix.casefold() == ".exe"
+                                  and Path(executable).name.casefold() in {"wine", "wine64", "wine-preloader", "wine64-preloader", "wine.bin", "wine64.bin"}
+                                  and not any(part.casefold() in {"windows", "system32", "syswow64"} for part in path.parts)):
+                                detected[game["appid"]] = game
+                        elif path.is_relative_to(game["path"]):
+                            depth = len(game["path"].parts)
+                            if deepest is None or depth == deepest:
+                                deepest = depth
+                                detected[game["appid"]] = game
             except (psutil.Error, OSError, ValueError, RuntimeError):
                 continue
         return list(detected.values())

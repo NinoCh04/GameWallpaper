@@ -11,6 +11,12 @@ QT_AVAILABLE = importlib.util.find_spec("PySide6") is not None
 
 @unittest.skipUnless(QT_AVAILABLE, "PySide6 non disponibile")
 class LauncherUITests(unittest.TestCase):
+    def setUp(self):
+        for target in ("launcher.is_linux", "app_config.is_linux"):
+            patcher = patch(target, return_value=False)
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
     def test_only_web_generation_and_standard_artwork_controls(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication, QPushButton
@@ -110,6 +116,66 @@ class LauncherUITests(unittest.TestCase):
                     english_window.deleteLater()
                     app.processEvents()
                     set_language("it")
+
+    def test_responsive_resize_preserves_game_selection_and_scroll_access(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QBoxLayout
+        from PySide6.QtGui import QPixmap
+        from launcher import Launcher
+        from app_config import default_config, write_config
+
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_config(root / "config.json", {**default_config(), "language": "en",
+                                                 "wallpaper_backend": "wallpaper_engine"})
+            detector = Mock(games=[{"appid": "123", "name": "Demo"}], steam_path=root)
+            engine = Mock()
+            engine.available_monitors.return_value = [0, 1]
+            with patch("launcher.state_directory", return_value=root), \
+                 patch("launcher.default_artwork_dir", return_value=root / "artwork"), \
+                 patch("launcher.application_directory", return_value=root), \
+                 patch("launcher.GameDetector", return_value=detector), \
+                 patch("launcher.WallpaperEngine", return_value=engine), \
+                 patch("launcher.WallpaperSession"), patch("launcher.CoverDownloader"), \
+                 patch("launcher.is_startup_enabled", return_value=False), \
+                 patch.object(Launcher, "setup_tray"), patch.object(Launcher, "monitor_games"):
+                window = Launcher()
+                try:
+                    window.show()
+                    app.processEvents()
+                    selected = window.game_list.currentItem()
+                    session = window.session
+                    window.game_search.setText("Demo")
+                    pixmap = QPixmap(32, 64)
+                    pixmap.fill()
+                    window.preview.set_source(pixmap)
+                    for width, height, body, detail in (
+                        (1240, 760, QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.LeftToRight),
+                        (900, 520, QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.TopToBottom),
+                        (450, 380, QBoxLayout.Direction.TopToBottom, QBoxLayout.Direction.TopToBottom),
+                        (1240, 760, QBoxLayout.Direction.LeftToRight, QBoxLayout.Direction.LeftToRight),
+                    ):
+                        window.resize(width, height)
+                        app.processEvents()
+                        self.assertEqual(window._responsive_body.direction(), body)
+                        self.assertEqual(window._responsive_detail.direction(), detail)
+                        self.assertIs(window.game_list.currentItem(), selected)
+                        self.assertIs(window.session, session)
+                        self.assertEqual(window.game_search.text(), "Demo")
+                        self.assertEqual(window.preview.original.cacheKey(), pixmap.cacheKey())
+                        if width == 450:
+                            self.assertLess(window.width(), 760)
+                            self.assertGreater(window.main_scroll.verticalScrollBar().maximum(), 0)
+                            window.main_scroll.ensureWidgetVisible(window._responsive_controls)
+                            app.processEvents()
+                            self.assertGreater(window.main_scroll.verticalScrollBar().value(), 0)
+                finally:
+                    window.monitor_timer.stop()
+                    window.stop_ui_animations()
+                    window.hide()
+                    window.deleteLater()
+                    app.processEvents()
 
     def test_non_steam_library_search_cover_and_no_steam_download(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -345,6 +411,64 @@ class LauncherUITests(unittest.TestCase):
                     window.stop_ui_animations()
                     window.deleteLater()
                     app.processEvents()
+
+    def test_guided_setup_saves_detected_backend_and_monitor_in_one_action(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QComboBox, QPushButton
+        from launcher import Launcher
+        from qt_i18n import QDialog
+        from app_config import load_config
+        from windows_wallpaper import Monitor
+        from i18n import get_language, set_language
+        self.addCleanup(set_language, get_language())
+        app = QApplication.instance() or QApplication([])
+        for linux, kind, key in ((False, "native", "native_monitor"), (True, "swaybg", "swaybg_monitor")):
+            with self.subTest(linux=linux), tempfile.TemporaryDirectory() as folder:
+                root = Path(folder)
+                backend = Mock()
+                backend.available_monitors.return_value = backend.setup_monitors.return_value = [
+                    Monitor("main", 0, 0, 3440, 1440),
+                    Monitor("vertical", 3440, 0, 1080, 1920)]
+                def factory(self, requested, monitor=None):
+                    if requested != kind:
+                        raise OSError("Unavailable")
+                    return backend
+                def use_wizard(dialog):
+                    combos = dialog.findChildren(QComboBox)
+                    buttons = dialog.findChildren(QPushButton)
+                    self.assertEqual(len(combos), 2)
+                    self.assertEqual(combos[0].currentData(), kind)
+                    self.assertIsNone(combos[1].currentData())
+                    confirm = next(button for button in buttons if button.text() == "Get started")
+                    self.assertFalse(confirm.isEnabled())
+                    combos[1].setCurrentIndex(combos[1].findData("vertical"))
+                    confirm.click()
+                    return dialog.result()
+                with patch.dict(os.environ, {"XDG_CURRENT_DESKTOP": ""}), \
+                     patch("launcher.is_linux", return_value=linux), \
+                     patch("app_config.is_linux", return_value=linux), \
+                     patch("launcher.state_directory", return_value=root), \
+                     patch("launcher.application_directory", return_value=root), \
+                     patch("launcher.default_artwork_dir", return_value=root / "artwork"), \
+                     patch("launcher.Path.home", return_value=root / "isolated-home"), \
+                     patch("launcher.GameDetector", return_value=Mock(games=[], steam_path=None)), \
+                     patch("launcher.CoverDownloader"), patch("launcher.is_startup_enabled", return_value=False), \
+                     patch.object(Launcher, "setup_tray"), patch.object(Launcher, "monitor_games"), \
+                     patch.object(Launcher, "create_backend", new=factory):
+                    window = Launcher()
+                    try:
+                        self.assertTrue(window.setup_needed())
+                        with patch.object(QDialog, "exec", new=use_wizard):
+                            window.show_setup_if_needed()
+                        config = load_config(root / "config.json")
+                        self.assertEqual(config["wallpaper_backend"], kind)
+                        self.assertEqual(config[key], "vertical")
+                        self.assertFalse(window.setup_needed())
+                        backend.set_wallpaper.assert_not_called()
+                    finally:
+                        window.monitor_timer.stop()
+                        window.deleteLater()
+                        app.processEvents()
 
     def test_missing_legacy_wallpaper_engine_does_not_prevent_startup(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")

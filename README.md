@@ -4,6 +4,46 @@ GameWallpaper automatically changes the wallpaper on a selected Windows monitor 
 
 **Platform:** Windows 10 and 11 (64-bit). Linux and macOS are not supported. See Releases for available Windows packages and [SECURITY.md](SECURITY.md) for known dependency advisories.
 
+<details><summary>Real-world gaming setup</summary>
+
+<img src="docs/images/setup.webp" alt="Real gaming setup with ultrawide and portrait monitors">
+
+</details>
+
+## See GameWallpaper in action
+
+Launch a game, enjoy a matching wallpaper on your selected monitor, and return to your previous wallpaper when the game closes.
+
+| Before — desktop idle | After — Hades II running |
+| :---: | :---: |
+| ![Desktop with its original wallpaper](docs/images/desktop-idle.webp) | ![Hades II running with a matching portrait wallpaper](docs/images/hades-2-active.webp) |
+
+### Live demonstration
+
+<p align="center"><img src="docs/images/demo.gif" alt="Recorded demonstration of automatic wallpaper switching and restoration" width="720"></p>
+
+## Interface overview
+
+Browse detected games, preview artwork and manage wallpaper associations from a single interface.
+
+![GameWallpaper main interface](docs/images/main-interface.webp)
+
+### Game libraries and display formats
+
+<table><tr><td width="30%" valign="top"><b>Multiple game libraries</b><p>Filter installed games by launcher or add independent titles.</p><img src="docs/images/supported-libraries.webp" alt="Supported game libraries"></td><td width="70%" valign="top"><b>Flexible artwork resolutions</b><p>Choose automatic, preset or custom resolutions for portrait, landscape and other display formats.</p><img src="docs/images/artwork-resolution.webp" alt="Visual artwork resolution picker"></td></tr></table>
+
+### Wallpaper backends
+
+Choose Windows native static wallpapers, optional Wallpaper Engine integration, or experimental Lively Wallpaper support. GameWallpaper manages one selected monitor at a time.
+
+![Wallpaper backend options](docs/images/wallpaper-backends.webp)
+
+<details><summary>View application settings</summary>
+
+<img src="docs/images/settings.webp" alt="GameWallpaper settings">
+
+</details>
+
 ## Features
 
 - Unified game library with seven store adapters, manually registered independent games, a platform filter, cached cover art and search by title or store.

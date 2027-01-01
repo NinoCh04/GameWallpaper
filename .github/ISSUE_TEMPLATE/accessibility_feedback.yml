@@ -1,0 +1,40 @@
+name: Accessibility feedback
+description: Report an accessibility barrier or suggest an accessibility improvement.
+title: "[Accessibility]: "
+labels: ["accessibility", "enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Share only information you are comfortable making public. Do not include medical information or other sensitive personal details.
+  - type: input
+    id: version
+    attributes:
+      label: GameWallpaper version
+      placeholder: "e.g. 1.0.0 or 1.1.0-beta.1"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Operating system and desktop environment
+      placeholder: "e.g. Windows 11, KDE Plasma / Wayland"
+    validations:
+      required: true
+  - type: textarea
+    id: barrier
+    attributes:
+      label: What barrier did you encounter?
+      description: Describe the task and what prevented you from completing it.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What would make this easier to use?
+      description: Suggest an alternative interaction or improvement, if you have one.
+  - type: textarea
+    id: assistive-technology
+    attributes:
+      label: Relevant settings or assistive technology (optional)
+      description: Include only details you are comfortable sharing.

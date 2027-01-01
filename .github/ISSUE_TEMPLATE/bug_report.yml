@@ -1,0 +1,82 @@
+name: Bug report
+description: Report a reproducible problem with GameWallpaper.
+title: "[Bug]: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Search existing issues first. Do not include passwords, API keys, personal data or unredacted logs.
+  - type: input
+    id: version
+    attributes:
+      label: GameWallpaper version
+      description: Include the release number or commit/build identifier.
+      placeholder: "e.g. 1.0.0 or 1.1.0-beta.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: operating-system
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - Linux
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: desktop-session
+    attributes:
+      label: Desktop environment and session (Linux only)
+      description: If applicable, include the desktop/compositor and whether you use Wayland or X11.
+      placeholder: "e.g. KDE Plasma / Wayland"
+  - type: dropdown
+    id: backend
+    attributes:
+      label: Wallpaper backend
+      options:
+        - Native Windows
+        - Wallpaper Engine
+        - Lively Wallpaper
+        - swaybg
+        - awww
+        - KDE Plasma
+        - GNOME
+        - Xfce
+        - Other
+        - Not sure
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened?
+      description: Describe the problem and the result you expected.
+      placeholder: A clear description of the unexpected behavior.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: List the steps that reliably trigger the problem.
+      placeholder: |
+        1. Open GameWallpaper...
+        2. Select...
+        3. Start...
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Screenshots or redacted logs
+      description: Add relevant evidence. Review logs and remove usernames, paths, tokens and other private information first.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for a similar report.
+          required: true
+        - label: I removed credentials and personal information from any attached logs or screenshots.
+          required: true

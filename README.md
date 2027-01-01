@@ -339,6 +339,12 @@ Before a release, also verify Windows launch and build, game switching and resto
 
 See [release compliance](RELEASE_COMPLIANCE.md), [native dependency review](docs/NATIVE_LICENSE_REVIEW.md), and [security policy](SECURITY.md) before approving public distribution. A passing source test job is not a binary release approval.
 
+## Contributing and community
+
+Contributions, bug reports and feature suggestions are welcome. Please read [CONTRIBUTING.md](CONTRIBUTING.md) before opening a pull request, and follow the [Code of Conduct](CODE_OF_CONDUCT.md). Use the [issue forms](https://github.com/NinoCh04/GameWallpaper/issues/new/choose) to report bugs, suggest features or share accessibility feedback. For security concerns, follow [SECURITY.md](SECURITY.md) and use the private reporting channel.
+
+GameWallpaper's [Accessibility Statement](ACCESSIBILITY.md) describes the project's current accessibility goals and known limitations.
+
 ## AI-Assisted Development
 
 GameWallpaper was developed with extensive assistance from artificial intelligence tools, primarily ChatGPT.

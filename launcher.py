@@ -55,7 +55,7 @@ from pathlib import Path
 from urllib.request import urlopen
 from PySide6.QtCore import QThread, Signal, QTimer, QLockFile, QUrl
 from PySide6.QtGui import QPixmap, QImageReader
-from PySide6.QtGui import QIcon, QDesktopServices
+from PySide6.QtGui import QIcon, QDesktopServices, QKeySequence, QShortcut
 from PySide6.QtCore import QSize, QFileInfo
 
 class CoverDownloader(QThread):
@@ -513,6 +513,10 @@ class Launcher(QMainWindow):
         self.game_search.setAccessibleName(tr("Cerca un gioco"))
         self.game_search.setPlaceholderText(tr('Cerca un gioco'))
         self.game_search.setClearButtonEnabled(True)
+        find_key = QKeySequence(QKeySequence.StandardKey.Find)
+        self.game_search.setToolTip(tr('Cerca un gioco') + ' (' + find_key.toString(QKeySequence.SequenceFormat.NativeText) + ')')
+        self.search_shortcut = QShortcut(find_key, self)
+        self.search_shortcut.activated.connect(self.focus_game_search)
         sidebar.addWidget(self.game_search)
         self.store_filter = QComboBox()
         self.store_filter.setAccessibleName(tr("Filtra per libreria"))
@@ -563,6 +567,7 @@ class Launcher(QMainWindow):
         controls_scroll.setObjectName("controlsScroll")
         controls_scroll.setWidgetResizable(True)
         controls_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        controls_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         controls_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         controls_scroll.setMinimumWidth(320)
         controls = QWidget()
@@ -652,6 +657,7 @@ class Launcher(QMainWindow):
         settings_scroll = QScrollArea()
         settings_scroll.setObjectName("settingsScroll")
         settings_scroll.setFrameShape(QFrame.Shape.NoFrame)
+        settings_scroll.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         settings_scroll.setWidgetResizable(True)
         settings_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         settings_content = QWidget()
@@ -755,6 +761,7 @@ class Launcher(QMainWindow):
         hint.setObjectName("muted")
         library_layout.addWidget(hint)
         self.library_settings = {}
+        library_tab_order = []
         self.library_store_choice = QComboBox()
         self.library_store_choice.setAccessibleName(tr("Gestione librerie"))
         self.library_stack = QStackedWidget()
@@ -783,6 +790,7 @@ class Launcher(QMainWindow):
             layout.addLayout(actions)
             self.library_stack.addWidget(panel)
             self.library_settings[store] = (automatic, folders)
+            library_tab_order.extend((automatic, folders, add, remove))
 
         self.library_store_choice.addItem(tr("Giochi indipendenti"), "manual")
         manual = QWidget()
@@ -805,6 +813,7 @@ class Launcher(QMainWindow):
         actions.addWidget(remove)
         manual_layout.addLayout(actions)
         self.library_stack.addWidget(manual)
+        library_tab_order.extend((self.manual_game_list, add, remove))
         self.library_store_choice.currentIndexChanged.connect(self.library_stack.setCurrentIndex)
         self.library_apply = QPushButton(tr("Salva e aggiorna librerie"))
         self.library_apply.clicked.connect(self.apply_library_settings)
@@ -840,6 +849,33 @@ class Launcher(QMainWindow):
         detail.addWidget(controls_scroll, 2)
         main.addLayout(detail, 1)
         body.addLayout(main, 3)
+
+        # Widget creation order does not match the visible layout. Define the
+        # focus chain after parenting all controls; Qt skips disabled or hidden
+        # widgets (including inactive library pages and the cancel action).
+        main_tab_order = (
+            self.settings_button, self.game_search, self.store_filter,
+            self.refresh_libraries_button, self.game_list,
+            self.chatgpt_button, self.gemini_button, self.artwork_button,
+            self.import_cover_button, self.select_button, self.workshop_button,
+            self.repair_button, self.undo_button, self.remove_button,
+            self.artwork_cancel,
+        )
+        settings_tab_order = (
+            self.language_choice, self.auto_artwork, self.fit_mode,
+            self.resolution_choice, self.backend_choice, self.monitor_choice,
+            self.monitor_apply, self.startup_check, self.animations_check,
+            self.library_store_choice, *library_tab_order,
+            self.library_apply, self.logs_button,
+            *self.support_panel.buttons.values(), close_settings,
+        )
+        for order in (main_tab_order, settings_tab_order):
+            for first, second in zip(order, order[1:]):
+                QWidget.setTabOrder(first, second)
+
+    def focus_game_search(self):
+        self.game_search.setFocus(Qt.FocusReason.ShortcutFocusReason)
+        self.game_search.selectAll()
 
     def populate_library_settings(self):
         for store, (automatic, folders) in self.library_settings.items():

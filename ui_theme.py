@@ -61,18 +61,18 @@ QLabel#preview, QLabel#workshopPreview {
 }
 QListWidget, QPlainTextEdit, QLineEdit, QComboBox {
     background: #111a25;
-    border: 1px solid #334355;
+    border: 2px solid #334355;
     border-radius: 7px;
     color: #e7eef5;
     selection-background-color: #234b4d;
     selection-color: #f0f5fa;
 }
 QLineEdit, QComboBox {
-    padding: 8px 10px;
+    padding: 7px 9px;
     min-height: 21px;
 }
-QLineEdit:focus, QComboBox:focus {
-    border: 1px solid #76ddc4;
+QLineEdit:focus, QComboBox:focus, QPlainTextEdit:focus, QListWidget:focus {
+    border-color: #f6d365;
 }
 QLineEdit:disabled, QComboBox:disabled {
     color: #687889;
@@ -87,8 +87,11 @@ QListWidget#gameList::item {
     margin: 1px 0;
 }
 QListWidget#gameList {
-    border: none;
+    border: 2px solid transparent;
     background: #1a2330;
+}
+QListWidget#gameList:focus {
+    border-color: #f6d365;
 }
 QListWidget::item {
     padding: 9px;
@@ -104,11 +107,14 @@ QListWidget::item:selected {
     border: 1px solid #397d72;
     color: #ffffff;
 }
+QListWidget::item:focus {
+    border-color: #f6d365;
+}
 QPushButton {
     background: #283748;
-    border: 1px solid #394b5e;
+    border: 2px solid #394b5e;
     border-radius: 7px;
-    padding: 9px 13px;
+    padding: 8px 12px;
     min-height: 19px;
     font-weight: 600;
 }
@@ -121,7 +127,7 @@ QPushButton:pressed {
 }
 QPushButton#primaryButton {
     background: #76ddc4;
-    border: 1px solid #76ddc4;
+    border: 2px solid #76ddc4;
     color: #102927;
 }
 QPushButton#primaryButton:hover {
@@ -130,12 +136,20 @@ QPushButton#primaryButton:hover {
 }
 QPushButton#secondaryAccent {
     background: #1b3c3b;
-    border: 1px solid #478f83;
+    border: 2px solid #478f83;
     color: #a0efdb;
 }
 QPushButton#secondaryAccent:hover {
     background: #27504b;
     border-color: #76ddc4;
+}
+QPushButton:focus, QPushButton#secondaryAccent:focus {
+    border-color: #f6d365;
+}
+/* Dark focus border on the light primary button, rather than low-contrast yellow. */
+QPushButton#primaryButton:focus {
+    background: #b9f4e4;
+    border-color: #102927;
 }
 QPushButton:disabled, QPushButton#primaryButton:disabled,
 QPushButton#secondaryAccent:disabled {
@@ -143,9 +157,14 @@ QPushButton#secondaryAccent:disabled {
     border-color: #293747;
     color: #687889;
 }
-QCheckBox {
+QCheckBox, QRadioButton {
     spacing: 8px;
-    padding: 4px 0;
+    border: 2px solid transparent;
+    border-radius: 5px;
+    padding: 2px 0;
+}
+QCheckBox:focus, QRadioButton:focus {
+    border-color: #f6d365;
 }
 QCheckBox:disabled {
     color: #687889;

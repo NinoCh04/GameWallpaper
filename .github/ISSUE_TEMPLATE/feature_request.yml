@@ -1,0 +1,50 @@
+name: Feature request
+description: Suggest an improvement or new capability for GameWallpaper.
+title: "[Feature]: "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Describe the problem or use case first. A proposed implementation is welcome but not required.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Is your feature request related to a problem?
+      description: Explain what is difficult, missing or unnecessarily limited today.
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: What would you like to happen?
+      description: Describe the behavior or outcome you would find useful.
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Describe any workaround or alternative you have considered.
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Relevant platform
+      multiple: true
+      options:
+        - Windows
+        - Linux
+        - Both
+        - Not platform-specific
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Add examples, mockups or other details that help explain the request.
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: Before submitting
+      options:
+        - label: I searched existing issues for a similar request.
+          required: true

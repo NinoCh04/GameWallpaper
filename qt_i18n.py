@@ -4,7 +4,7 @@ from PySide6.QtCore import QLibraryInfo, QLocale, QSignalBlocker, QTranslator
 from PySide6.QtWidgets import (
     QApplication, QLabel as _Label, QPushButton as _Button,
     QCheckBox as _CheckBox, QGroupBox as _GroupBox, QLineEdit as _LineEdit,
-    QComboBox as _ComboBox, QDialog as _Dialog, QListWidget as _ListWidget,
+    QComboBox as _ComboBox, QDialog as _Dialog,
 )
 
 
@@ -19,9 +19,6 @@ class _Localized:
 
     def setToolTip(self, text):
         super().setToolTip(self._remember("setToolTip", text))
-
-    def setAccessibleName(self, text):
-        super().setAccessibleName(self._remember("setAccessibleName", text))
 
     def setWindowTitle(self, text):
         super().setWindowTitle(self._remember("setWindowTitle", text))
@@ -70,10 +67,6 @@ class QGroupBox(_Localized, _GroupBox):
 class QLineEdit(_Localized, _LineEdit):
     def setPlaceholderText(self, text):
         super().setPlaceholderText(self._remember("setPlaceholderText", text))
-
-
-class QListWidget(_Localized, _ListWidget):
-    pass
 
 
 class QDialog(_Localized, _Dialog):

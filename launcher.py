@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (
     QWidget,
     QVBoxLayout,
     QHBoxLayout,
+    QListWidget,
     QListWidgetItem,
     QFrame,
     QFileDialog,
@@ -23,7 +24,7 @@ from PySide6.QtWidgets import (
     QStackedWidget,
     QInputDialog,
 )
-from qt_i18n import QLabel, QPushButton, QDialog, QCheckBox, QComboBox, QLineEdit, QListWidget
+from qt_i18n import QLabel, QPushButton, QDialog, QCheckBox, QComboBox, QLineEdit
 
 from game_detector import GameDetector
 from game_libraries import valid_game_id, store_name, STORES, DISCOVERY_STORES
@@ -510,12 +511,10 @@ class Launcher(QMainWindow):
         library_header.addWidget(self.library_count)
         sidebar.addLayout(library_header)
         self.game_search = QLineEdit()
-        self.game_search.setAccessibleName(tr("Cerca un gioco"))
         self.game_search.setPlaceholderText(tr('Cerca un gioco'))
         self.game_search.setClearButtonEnabled(True)
         sidebar.addWidget(self.game_search)
         self.store_filter = QComboBox()
-        self.store_filter.setAccessibleName(tr("Filtra per libreria"))
         self.store_filter.addItem(tr("Tutte le librerie"), None)
         for store in STORES:
             self.store_filter.addItem(store_name({"store": store}), store)
@@ -525,7 +524,6 @@ class Launcher(QMainWindow):
         self.refresh_libraries_button.clicked.connect(self.refresh_libraries)
         sidebar.addWidget(self.refresh_libraries_button)
         self.game_list = QListWidget()
-        self.game_list.setAccessibleName(tr("Libreria giochi"))
         self.game_list.setObjectName("gameList")
         self.game_list.setWordWrap(True)
         self.game_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
@@ -555,7 +553,6 @@ class Launcher(QMainWindow):
         caption.setObjectName("sectionTitle")
         preview_layout.addWidget(caption)
         self.preview = WallpaperPreview()
-        self.preview.setAccessibleName(tr("Anteprima del monitor"))
         preview_layout.addWidget(self.preview, 1)
         detail.addWidget(preview_card, 3)
 
@@ -584,11 +581,9 @@ class Launcher(QMainWindow):
         self.import_cover_button.setToolTip(tr('Salva una copertina locale per questo gioco.'))
         self.artwork_button.setToolTip(tr('Adatta la copertina senza generazione IA.'))
         self.chatgpt_button = QPushButton("ChatGPT")
-        self.chatgpt_button.setAccessibleName(tr("Genera con {v0}", v0="ChatGPT"))
         self.chatgpt_button.setObjectName("primaryButton")
         self.chatgpt_button.setToolTip(tr('Apri ChatGPT nel browser e importa il risultato dopo averlo verificato. Nessuna API key necessaria.'))
         self.gemini_button = QPushButton("Gemini")
-        self.gemini_button.setAccessibleName(tr("Genera con {v0}", v0="Gemini"))
         self.gemini_button.setObjectName("secondaryAccent")
         self.gemini_button.setToolTip(tr('Apri Gemini nel browser e importa il risultato dopo averlo verificato.'))
         self.repair_button = QPushButton(tr('Correggi sfondo'))
@@ -632,11 +627,8 @@ class Launcher(QMainWindow):
         settings_layout.setContentsMargins(16, 16, 16, 16)
         settings_layout.setSpacing(12)
         language_row = QHBoxLayout()
-        language_label = QLabel(tr("Lingua"))
-        language_row.addWidget(language_label)
+        language_row.addWidget(QLabel(tr("Lingua")))
         self.language_choice = QComboBox()
-        self.language_choice.setAccessibleName(tr("Lingua"))
-        language_label.setBuddy(self.language_choice)
         self.language_choice.addItem(tr("Lingua di sistema"), "system")
         for code, name, complete in language_options():
             label = name if complete else name + " · " + tr("Anteprima")
@@ -670,7 +662,6 @@ class Launcher(QMainWindow):
         self.auto_artwork = QCheckBox(tr('Usa copertina se manca lo sfondo'))
         self.auto_artwork.setChecked(self.config.get("auto_artwork", True))
         self.fit_mode = QComboBox()
-        self.fit_mode.setAccessibleName(tr("Adattamento artwork"))
         self.fit_mode.addItem(tr('Riempi schermo (ritaglio)'), "fill")
         self.fit_mode.addItem(tr('Immagine intera (sfondo sfocato)'), "contain")
         self.fit_mode.setCurrentIndex(self.fit_mode.findData(self.config["fit_mode"]))
@@ -684,15 +675,12 @@ class Launcher(QMainWindow):
         automation_layout.addWidget(self.auto_artwork)
         fit_label = QLabel(tr('Adattamento artwork'))
         fit_label.setObjectName("muted")
-        fit_label.setBuddy(self.fit_mode)
         automation_layout.addWidget(fit_label)
         automation_layout.addWidget(self.fit_mode)
         resolution_label = QLabel(tr('Risoluzione artwork'))
         resolution_label.setObjectName("muted")
         automation_layout.addWidget(resolution_label)
         self.resolution_choice = ResolutionPicker()
-        self.resolution_choice.setAccessibleName(tr("Risoluzione artwork"))
-        resolution_label.setBuddy(self.resolution_choice)
         self.populate_resolution_choices()
         self.resolution_choice.setToolTip(tr("Automatico usa il monitor Windows selezionato, se disponibile. Per Wallpaper Engine scegli la risoluzione se il monitor non è identificabile."))
         automation_layout.addWidget(self.resolution_choice)
@@ -709,8 +697,6 @@ class Launcher(QMainWindow):
         backend_label.setObjectName("muted")
         display_layout.addWidget(backend_label)
         self.backend_choice = QComboBox()
-        self.backend_choice.setAccessibleName(tr("Motore degli sfondi"))
-        backend_label.setBuddy(self.backend_choice)
         self.backend_choice.addItem(tr("Windows nativo (immagini statiche)"), "native")
         self.backend_choice.addItem(tr("Wallpaper Engine (opzionale)"), "wallpaper_engine")
         self.backend_choice.addItem(tr("Lively Wallpaper (sperimentale)"), "lively")
@@ -721,11 +707,8 @@ class Launcher(QMainWindow):
         display_layout.addWidget(monitor_label)
         monitor_row = QHBoxLayout()
         self.monitor_choice = QComboBox()
-        self.monitor_choice.setAccessibleName(tr("Monitor da gestire"))
-        monitor_label.setBuddy(self.monitor_choice)
         monitor_row.addWidget(self.monitor_choice, 1)
         self.monitor_apply = QPushButton(tr('Applica'))
-        self.monitor_apply.setAccessibleName(tr("Applica motore e monitor"))
         self.monitor_apply.clicked.connect(self.apply_monitor)
         monitor_row.addWidget(self.monitor_apply)
         display_layout.addLayout(monitor_row)
@@ -756,7 +739,6 @@ class Launcher(QMainWindow):
         library_layout.addWidget(hint)
         self.library_settings = {}
         self.library_store_choice = QComboBox()
-        self.library_store_choice.setAccessibleName(tr("Gestione librerie"))
         self.library_stack = QStackedWidget()
         library_layout.addWidget(self.library_store_choice)
         library_layout.addWidget(self.library_stack)
@@ -768,7 +750,6 @@ class Launcher(QMainWindow):
             automatic = QCheckBox(tr("Rilevamento automatico"))
             layout.addWidget(automatic)
             folders = QListWidget()
-            folders.setAccessibleName(tr("Cartelle aggiuntive per {v0}", v0=name))
             folders.setMaximumHeight(100)
             folders.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
             layout.addWidget(folders)
@@ -792,7 +773,6 @@ class Launcher(QMainWindow):
         manual_hint.setWordWrap(True)
         manual_layout.addWidget(manual_hint)
         self.manual_game_list = QListWidget()
-        self.manual_game_list.setAccessibleName(tr("Giochi indipendenti"))
         self.manual_game_list.setMaximumHeight(100)
         manual_layout.addWidget(self.manual_game_list)
         actions = QHBoxLayout()

@@ -46,24 +46,6 @@ class LauncherUITests(unittest.TestCase):
                     buttons = [button.text() for button in window.findChildren(QPushButton)]
                     self.assertFalse(any("FLUX" in text or "Rigenera" in text or "OCR" in text for text in buttons))
                     self.assertEqual(window.settings_button.text(), "Impostazioni")
-                    for widget, name in (
-                        (window.game_search, "Cerca un gioco"),
-                        (window.store_filter, "Filtra per libreria"),
-                        (window.game_list, "Libreria giochi"),
-                        (window.preview, "Anteprima del monitor"),
-                        (window.chatgpt_button, "Genera con ChatGPT"),
-                        (window.gemini_button, "Genera con Gemini"),
-                        (window.language_choice, "Lingua"),
-                        (window.fit_mode, "Adattamento artwork"),
-                        (window.resolution_choice, "Risoluzione artwork"),
-                        (window.backend_choice, "Motore degli sfondi"),
-                        (window.monitor_choice, "Monitor da gestire"),
-                        (window.monitor_apply, "Applica motore e monitor"),
-                        (window.library_store_choice, "Gestione librerie"),
-                        (window.manual_game_list, "Giochi indipendenti"),
-                    ):
-                        with self.subTest(accessible_name=name):
-                            self.assertEqual(widget.accessibleName(), name)
                     self.assertEqual(window.support_panel.title.text(), "Sostieni lo sviluppo")
                     self.assertEqual(window.support_panel.buttons, {})
                     from i18n import tr
@@ -86,24 +68,6 @@ class LauncherUITests(unittest.TestCase):
                     self.assertEqual(window.settings_dialog.windowTitle(), "GameWallpaper settings")
                     self.assertEqual(window.support_panel.title.text(), "Support development")
                     self.assertEqual(window.game_search.placeholderText(), "Search games")
-                    for widget, name in (
-                        (window.game_search, "Search games"),
-                        (window.store_filter, "Filter by library"),
-                        (window.game_list, "Game library"),
-                        (window.preview, "Monitor preview"),
-                        (window.chatgpt_button, "Generate with ChatGPT"),
-                        (window.gemini_button, "Generate with Gemini"),
-                        (window.language_choice, "Language"),
-                        (window.fit_mode, "Artwork fit"),
-                        (window.resolution_choice, "Artwork resolution"),
-                        (window.backend_choice, "Wallpaper backend"),
-                        (window.monitor_choice, "Target monitor"),
-                        (window.monitor_apply, "Apply backend and monitor"),
-                        (window.library_store_choice, "Manage libraries"),
-                        (window.manual_game_list, "Independent games"),
-                    ):
-                        with self.subTest(accessible_name=name):
-                            self.assertEqual(widget.accessibleName(), name)
                     self.assertEqual(window.game_search.text(), "Dem")
                     self.assertIs(window.game_list.currentItem(), selected)
                     self.assertIs(window.session, session)

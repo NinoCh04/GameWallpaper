@@ -92,9 +92,6 @@
     "Avvia Lively (installer), chiudi Wallpaper Engine e assegna uno sfondo indipendente al monitor.": "启动 Lively（安装版），关闭 Wallpaper Engine，并为显示器设置独立壁纸。",
     "Media Lively (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.gif)": "Lively 媒体 (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.gif)",
     "Chiudi Lively prima di usare un altro motore.": "使用其他壁纸引擎之前请关闭 Lively。",
-    "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "使用此壁纸引擎之前，请手动启动 Wallpaper Engine。",
-    "Filtra per libreria": "按游戏库筛选",
-    "Applica motore e monitor": "应用壁纸引擎和显示器",
-    "Cartelle aggiuntive per {v0}": "{v0} 的附加文件夹"
+    "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "使用此壁纸引擎之前，请手动启动 Wallpaper Engine。"
   }
 }

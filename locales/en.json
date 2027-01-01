@@ -372,6 +372,9 @@
     "Avvia Lively (installer), chiudi Wallpaper Engine e assegna uno sfondo indipendente al monitor.": "Start Lively (installer), close Wallpaper Engine and assign an independent wallpaper to the monitor.",
     "Media Lively (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.gif)": "Lively media (*.jpg *.jpeg *.png *.webp *.bmp *.mp4 *.webm *.gif)",
     "Chiudi Lively prima di usare un altro motore.": "Close Lively before using another backend.",
-    "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Start Wallpaper Engine manually before using this backend."
+    "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Start Wallpaper Engine manually before using this backend.",
+    "Filtra per libreria": "Filter by library",
+    "Applica motore e monitor": "Apply backend and monitor",
+    "Cartelle aggiuntive per {v0}": "Additional folders for {v0}"
   }
 }

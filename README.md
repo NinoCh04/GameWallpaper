@@ -1,8 +1,15 @@
-# GameWallpaper — 1.0.0
+# GameWallpaper
 
-GameWallpaper automatically changes the wallpaper on a selected Windows monitor when you start a game and restores the previous wallpaper when the game closes. It supports portrait, landscape, square and ultrawide displays, native Windows static wallpapers, and optional Wallpaper Engine and experimental Lively Wallpaper backends. Discover installed games from Steam, Epic Games, GOG, Ubisoft Connect, EA app, Battle.net and Xbox PC Game Pass, or add independent games manually.
+GameWallpaper automatically changes the wallpaper on a selected monitor when you start a game and restores the previous wallpaper when the game closes. It supports portrait, landscape, square and ultrawide displays, discovers installed games across multiple launchers, and lets you assign matching artwork or your own wallpapers.
 
-**Platform:** Windows 10 and 11 (64-bit). Linux and macOS are not supported. See Releases for available Windows packages and [SECURITY.md](SECURITY.md) for known dependency advisories.
+## Download
+
+| Platform | Version | Download |
+| --- | --- | --- |
+| Windows 10 / 11 (x64) | [1.0.0 — Stable](https://github.com/NinoCh04/GameWallpaper/releases/tag/v1.0.0) | [Windows ZIP](https://github.com/NinoCh04/GameWallpaper/releases/download/v1.0.0/GameWallpaper-1.0.0-windows.zip) |
+| Linux (x86_64) | [1.1.0-beta.1 — Beta](https://github.com/NinoCh04/GameWallpaper/releases/tag/v1.1.0-beta.1) | [Linux AppImage](https://github.com/NinoCh04/GameWallpaper/releases/download/v1.1.0-beta.1/GameWallpaper-1.1.0-beta.1-x86_64.AppImage) |
+
+Windows is the stable release. Linux is an opt-in beta, with desktop-specific compatibility and limitations described below. macOS is not supported. Full release notes, checksums and corresponding-source archives are available on each release page. See [SECURITY.md](SECURITY.md) for Windows advisories and the Linux beta release notes for Linux-specific dependency risks.
 
 <details><summary>Real-world gaming setup</summary>
 
@@ -24,6 +31,8 @@ Launch a game, enjoy a matching wallpaper on your selected monitor, and return t
 
 ## Interface overview
 
+The screenshots and live demonstration show the Windows version; the Linux beta shares the interface but offers different wallpaper backends and launcher options.
+
 Browse detected games, preview artwork and manage wallpaper associations from a single interface.
 
 ![GameWallpaper main interface](docs/images/main-interface.webp)
@@ -32,9 +41,9 @@ Browse detected games, preview artwork and manage wallpaper associations from a 
 
 <table><tr><td width="30%" valign="top"><b>Multiple game libraries</b><p>Filter installed games by launcher or add independent titles.</p><img src="docs/images/supported-libraries.webp" alt="Supported game libraries"></td><td width="70%" valign="top"><b>Flexible artwork resolutions</b><p>Choose automatic, preset or custom resolutions for portrait, landscape and other display formats.</p><img src="docs/images/artwork-resolution.webp" alt="Visual artwork resolution picker"></td></tr></table>
 
-### Wallpaper backends
+### Wallpaper backends (Windows screenshots)
 
-Choose Windows native static wallpapers, optional Wallpaper Engine integration, or experimental Lively Wallpaper support. GameWallpaper manages one selected monitor at a time.
+On Windows, choose native static wallpapers, optional Wallpaper Engine integration, or experimental Lively Wallpaper support. On Linux, use the compatible backend for your desktop session. GameWallpaper manages one selected monitor at a time.
 
 ![Wallpaper backend options](docs/images/wallpaper-backends.webp)
 
@@ -46,15 +55,29 @@ Choose Windows native static wallpapers, optional Wallpaper Engine integration, 
 
 ## Features
 
-- Unified game library with seven store adapters, manually registered independent games, a platform filter, cached cover art and search by title or store.
+- Unified game library with platform-specific store adapters, manually registered independent games, a platform filter, cached cover art and search by title or store.
 - Automatic wallpaper switching and background monitoring.
 - Browser-assisted image generation with ChatGPT or Gemini, localized prompts for the chosen display resolution, and preview/import. No built-in AI service or API key is required.
 - Conventional cover fitting, without local AI models.
-- Local files, Steam Workshop, wallpaper restoration, and small manual retouches.
-- Native Windows static wallpapers on a selected monitor, optional Wallpaper Engine integration, Windows startup, activity logging, and single-instance protection.
+- Local files, wallpaper restoration, and small manual retouches; Steam Workshop integration with Wallpaper Engine on Windows.
+- Native Windows static wallpapers, optional Wallpaper Engine integration and experimental Lively Wallpaper support; Linux static wallpaper backends for compatible desktops.
+- Activity logging, single-instance protection and optional startup at login (subject to desktop support on Linux).
 - Visual monitor-resolution picker with automatic, detected, preset and custom sizes; one target monitor at a time.
 - Immediate language switching, English by default, Italian, and five preview translations. Optional system-language detection.
 - Optional development support via Ko-fi (no paid features or payments inside the app).
+
+## Platform comparison
+
+| Feature | Windows 1.0.0 | Linux 1.1.0-beta.1 |
+| --- | --- | --- |
+| Automatic wallpaper switching and restoration | Supported | Beta; compatible desktop required |
+| Portrait, landscape, square and ultrawide displays | Supported | Supported in beta; desktop restrictions apply |
+| Browser-assisted ChatGPT / Gemini artwork, local images and retouching | Supported | Available in beta |
+| Game discovery | Steam, Epic, GOG, Ubisoft, EA, Battle.net, Xbox PC Game Pass, independent games | Steam/Proton, Heroic/Legendary, EA, Ubisoft, Lutris, experimental Amazon/Battle.net/Bottles, independent games |
+| Wallpaper Engine, Lively Wallpaper and Workshop | Available with compatible Windows backends | Not supported |
+| Linux native / Wayland static wallpapers | Not applicable | Available with compatible backend |
+| Responsive layout for tiling windows | — | Available |
+| Startup at login | Supported | Optional XDG autostart, if honored by the desktop session |
 
 ## Support development
 
@@ -66,11 +89,72 @@ No sponsorship account or payment is required to use GameWallpaper.
 
 ### Windows executable
 
-When a Windows package is available, download it from this repository's Releases page. Extract the entire ZIP into a folder of your choice and run `GameWallpaper.exe`. Keep all files together, including `_internal` and the accompanying notices.
+Download the [Windows ZIP](https://github.com/NinoCh04/GameWallpaper/releases/download/v1.0.0/GameWallpaper-1.0.0-windows.zip) from this repository's Releases page. Extract the entire ZIP into a folder of your choice and run `GameWallpaper.exe`. Keep all files together, including `_internal` and the accompanying notices.
 
 **Windows runtime requirement:** Windows 10 or 11 (64-bit) with the latest compatible Microsoft Visual C++ v14 Redistributable (x64) installed. Download it from [Microsoft's official download page](https://learn.microsoft.com/en-us/cpp/windows/latest-supported-vc-redist/). The Windows release requires the external Microsoft runtime; it does not include Microsoft's runtime installer. If it fails to start with a missing-runtime error, install or repair the official x64 package and try again. A packaged executable does not require a separate Python or Git installation.
 
-### Run from source
+### Linux AppImage (beta)
+
+1. Download [GameWallpaper-1.1.0-beta.1-x86_64.AppImage](https://github.com/NinoCh04/GameWallpaper/releases/download/v1.1.0-beta.1/GameWallpaper-1.1.0-beta.1-x86_64.AppImage).
+2. In a terminal opened in the download directory, make it executable and launch it:
+
+```bash
+chmod +x GameWallpaper-1.1.0-beta.1-x86_64.AppImage
+./GameWallpaper-1.1.0-beta.1-x86_64.AppImage
+```
+
+If FUSE is unavailable, try:
+
+```bash
+./GameWallpaper-1.1.0-beta.1-x86_64.AppImage --appimage-extract-and-run
+```
+
+A separate Python or Git installation is not required for the AppImage. A compatible x86_64 Linux host and the appropriate desktop services or optional wallpaper tools are still required.
+
+#### Linux initial setup
+
+1. Open GameWallpaper and choose **Set up wallpapers**. The app detects compatible, ready backends and connected displays.
+2. Select your monitor (a sole available monitor is preselected) and confirm **Get started**.
+3. If no backend is ready, open **Compatibility and dependencies** and follow the guidance for your distribution. For example, compatible Wayland sessions may require a separately installed `swaybg`. The app does not install packages or start competing wallpaper services automatically.
+4. Choose a game and assign artwork or a local static image. Launch the game to change the selected wallpaper; close the game to restore the previous background.
+
+Optional **Start at login in the background** uses per-user XDG autostart. Keep the AppImage at its original path if you enable this option.
+
+#### Linux desktop compatibility
+
+Compatibility depends on the desktop environment and session, not just the distribution.
+
+| Desktop / session | Backend | Status and limitations |
+| --- | --- | --- |
+| Omarchy / Hyprland (Wayland) | swaybg | Hands-on tested during development, including a development AppImage |
+| Other compatible Wayland compositors | swaybg or awww | Experimental; compositor layering or a compatible running daemon required |
+| KDE Plasma (Wayland / X11) | Plasma D-Bus | Experimental; one selected output, current activity, unambiguous display geometry |
+| GNOME (Wayland / X11) | GSettings | Experimental; only one connected monitor is supported |
+| Xfce (X11) | xfconf-query | Experimental; single-workspace, non-spanning background mode |
+| Other X11 desktops | — | Automatic switching not supported |
+
+Linux currently supports static wallpapers only. Wallpaper Engine, Lively Wallpaper and their animated projects are not Linux backends. When safe restoration cannot be confirmed, automatic switching may pause rather than overwrite an unrelated wallpaper. Real multi-desktop testing is incomplete; the final published candidate has not undergone a fresh interactive desktop test. The Linux release includes documented residual security and source-provenance limitations.
+
+#### Linux game libraries
+
+| Store / launcher | Linux beta status |
+| --- | --- |
+| Steam (native / Proton) | Tested game discovery and Proton switching |
+| Epic Games via Heroic / Legendary | Heroic tested; other configurations experimental |
+| GOG via Heroic | Tested |
+| EA app and Ubisoft Connect via registered Lutris Wine prefixes | Tested with individual games |
+| Lutris | Implemented; selected local installations tested |
+| Amazon Games via Heroic/Nile | Experimental; real launcher validation pending |
+| Battle.net via Wine | Experimental; synthetic tests only |
+| Bottles gaming programs | Experimental; real launcher validation pending |
+| Independent games | Manual executable registration |
+| Xbox PC Game Pass | Not supported on Linux |
+
+Discovery reads existing local installation metadata rather than store accounts. Native and conventional Flatpak metadata paths are supported where applicable; not all launcher versions or unusual Wine prefixes have been verified. See the [Linux technical guide at the beta tag](https://github.com/NinoCh04/GameWallpaper/blob/v1.1.0-beta.1/docs/LINUX_SUPPORT.md) for backend dependencies, customization, recovery and diagnostics. That guide documents the development implementation; the published [beta release notes](https://github.com/NinoCh04/GameWallpaper/releases/tag/v1.1.0-beta.1) are authoritative for distribution status, corresponding sources and current release limitations.
+
+### Run from source (Windows)
+
+The default branch contains the stable Windows source. For the Linux beta, check out the [v1.1.0-beta.1 tag](https://github.com/NinoCh04/GameWallpaper/tree/v1.1.0-beta.1) and follow its Linux technical guide.
 
 Requirements: Windows 10 or 11 (64-bit), Git and Python 3.14 (3.14.11 is used in CI). Steam is only required to discover installed Steam games and use Steam features; the app can start without either Steam or Wallpaper Engine. All library discovery is local and does not require account sign-in. Wallpaper Engine is optional for static images and required for its animated wallpapers and Workshop scenes. Steam is located using its registry entry or standard installation paths; Wallpaper Engine is located through Steam's installed app manifest (app ID 431960) across the registered Steam installation, its library folders, and configured additional Steam libraries. A conventional installation folder is accepted as a fallback if the manifest is missing. Ambiguous multiple installations are not selected automatically. Additional game library folders are configurable.
 
@@ -93,13 +177,13 @@ No restart is required; the selected game, search, preview, monitor and backgrou
 - **English and Italian** have complete application catalogs.
 - **French, German, Spanish, Brazilian Portuguese and Simplified Chinese** are preview translations. Missing messages use English, including the AI wallpaper prompt where not yet translated.
 
-Native system dialogs may still use the Windows language, and Steam game names/content are not translated.
+Native system dialogs may still use the system language, and Steam game names/content are not translated.
 
 #### Contribute a translation
 
 Catalogs are UTF-8 JSON files under [`locales/`](locales/). Copy `en.json` to a new BCP-47 filename (for example `nl.json` or `es-MX.json`), set its native `name`, and translate the values in `messages`. Keep the Italian source keys and format placeholders such as `{v0}` and `{v1:,}` unchanged. Delete untranslated entries rather than copying English values. The language is discovered automatically on the next launch, and incomplete catalogs are labeled as previews. Regional codes use the closest available catalog (for example `en-GB` uses `en`), then English for missing messages. Run the tests before submitting a translation.
 
-### Initial setup
+### Initial setup (Windows)
 
 1. Launch GameWallpaper and open **Settings**.
 2. Select **Windows native (static images)**, **Wallpaper Engine (optional)** or **Lively Wallpaper (experimental)** under **Wallpaper backend**.
@@ -131,7 +215,9 @@ For normal game exit, backend change or app exit, the native backend attempts to
 
 Closing the window hides it in the system tray. Choose **Exit** from the tray icon menu to stop monitoring and restore the previous wallpaper.
 
-## Game libraries
+## Game libraries (Windows)
+
+For Linux, see [Linux game libraries](#linux-game-libraries) above.
 
 - **Steam:** reads installed-game manifests and library folders, using numeric AppIDs to identify games and retain wallpaper associations. Locates Steam through its registry entry or standard paths.
 - **Epic Games:** reads installed title manifests from `%ProgramData%/Epic/EpicGamesLauncher/Data/Manifests`. Incomplete installs and non-launchable manifest entries are skipped. Also checks Windows uninstall entries with the EpicGames- prefix (including per-user registrations) so games without a manifest can be found.
@@ -185,12 +271,12 @@ Available for selected games regardless of the cover fit mode. Works with ChatGP
 
 1. Select a game and click **ChatGPT** or **Gemini** under **Generate with online AI**. Your default browser opens and the prompt, including your configured orientation, aspect ratio and resolution, is copied to the clipboard.
 2. Paste the prompt into the chat without sending it. Drag the cover thumbnail from GameWallpaper into the chat, or click **Copy cover (image)** and paste it with Ctrl+V. Then send the request. Dragging attaches the original file, not the thumbnail. If the browser does not accept clipboard images, use **Copy path** in the browser's file picker. You can change the cover or copy the prompt again at any time.
-3. Download the generated image. GameWallpaper detects new image files in the Windows Downloads folder, which can be changed. You can also drop a local image onto the preview, choose it manually, or click **Paste image** (Ctrl+V in the window) after copying the image from the browser.
+3. Download the generated image. GameWallpaper detects new image files in the configured Downloads folder, which can be changed. You can also drop a local image onto the preview, choose it manually, or click **Paste image** (Ctrl+V in the window) after copying the image from the browser.
 4. Review the preview and click **Assign wallpaper**. If several images were downloaded, select the desired result from the list. Cancelling leaves the current wallpaper unchanged.
 
 Download monitoring runs only while the generation dialog is open, ignores unchanged pre-existing files, and waits for two stable checks before offering a new download. It cannot determine whether a file came from the selected provider: approval is always explicit. Your browser handles login, submission, and generation; GameWallpaper does not access provider accounts, cookies, or APIs. Images are sent to the provider only when you attach them yourself.
 
-The preview shows the actual result at the configured resolution. If the aspect ratio differs, the app indicates this and applies a center crop without blurring or distortion. The approved image is saved as a separate PNG in `%LOCALAPPDATA%\GameWallpaper\wallpapers`, preserving the original download and the previous wallpaper association. Automatic cover preparation is paused while this dialog is open.
+The preview shows the actual result at the configured resolution. If the aspect ratio differs, the app indicates this and applies a center crop without blurring or distortion. The approved image is saved as a separate PNG in the application data's `wallpapers` folder, preserving the original download and the previous wallpaper association. Automatic cover preparation is paused while this dialog is open.
 
 ### Image-generation refusals
 
@@ -205,9 +291,9 @@ ChatGPT may decline to generate or adapt certain game artwork because of its con
 
 **Retouch wallpaper** is a local, non-generative editor for small repairs on static images. It saves a copy without changing the original. **Restore previous wallpaper** restores the previous association if its file still exists.
 
-## Building from source and updating
+## Building from source and updating (Windows)
 
-Exit GameWallpaper completely from the system tray. After setting up the virtual environment:
+For Linux, consult the technical guide linked in the Linux installation section. Exit GameWallpaper completely from the system tray. After setting up the virtual environment:
 
 ```powershell
 Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned
@@ -224,12 +310,14 @@ For each distributed Windows release, its matching corresponding-source archive 
 
 ## Data and privacy
 
-Application data is stored in `%LOCALAPPDATA%\GameWallpaper`. Settings, cached artwork, wallpaper associations and assigned images are stored locally. Do not delete the `artwork` and `wallpapers` folders: they contain assigned images. No local AI model downloads, PyTorch or CUDA installation are required.
+Application data is stored in `%LOCALAPPDATA%\GameWallpaper` on Windows and `${XDG_DATA_HOME:-~/.local/share}/gamewallpaper` on Linux. Settings, cached artwork, wallpaper associations and assigned images are stored locally. Do not delete the `artwork` and `wallpapers` folders: they contain assigned images. No local AI model downloads, PyTorch or CUDA installation are required.
 
 Steam credentials remain in Windows Credential Manager if you choose to save them. GameWallpaper does not read ChatGPT or Gemini credentials. Development support opens the external provider in your browser only when you click its button; GameWallpaper does not collect payment details or process contributions. External services have their own terms and privacy policies. Review and redact diagnostics or logs before sharing them.
 
 ## Troubleshooting
 
+- **Linux AppImage does not start:** check executable permission, host compatibility and the FUSE fallback above.
+- **No compatible Linux wallpaper backend:** open Compatibility and dependencies, check your desktop/session and install required optional tools manually. GNOME multi-monitor and unsupported X11 desktop switching are intentionally disabled.
 - **Build WinError 5 / access denied:** exit from the tray and check that GameWallpaper is no longer running.
 - **Wallpaper does not change:** check the detected game, assigned wallpaper, target monitor and selected backend. Reopen Settings to confirm the backend and monitor were saved using Apply; open the activity log from Settings → Diagnostics.
 - **Wallpaper Engine or Lively does not respond:** start the selected engine manually, exit the other engine and confirm an existing wallpaper is assigned on the target display. Do not use shared/span layouts for the native or Lively per-monitor backend.
@@ -241,7 +329,7 @@ Steam credentials remain in Windows Credential Manager if you choose to save the
 - **Incorrect shortcut or taskbar icon:** recreate the shortcut or unpin and re-pin GameWallpaper to the taskbar.
 - **Some text remains in English:** preview translations fall back to English for missing entries. Windows dialogs and Steam content may retain their original language.
 
-## Tests
+## Tests (Windows source)
 
 ```powershell
 .\.venv\Scripts\python.exe -m unittest discover -s tests -v
@@ -264,4 +352,4 @@ We believe in being transparent about the role of AI in software development. Th
 ## License
 
 GameWallpaper's own source code is licensed under the [MIT License](LICENSE).
-Third-party libraries remain subject to their own licenses. See [Third-party dependencies](THIRD_PARTY_NOTICES.md) for links and distribution considerations. Third-party game artwork and service assets are not covered by this license. GameWallpaper is an independent project and is not affiliated with the game stores, wallpaper engines, AI providers or payment platforms it supports.
+Third-party libraries remain subject to their own licenses. See [Third-party dependencies](THIRD_PARTY_NOTICES.md) for Windows distribution considerations. For Linux, consult the notices, inventory and corresponding-source archives attached to the [beta release](https://github.com/NinoCh04/GameWallpaper/releases/tag/v1.1.0-beta.1). Third-party game artwork and service assets are not covered by this license. GameWallpaper is an independent project and is not affiliated with the game stores, wallpaper engines, AI providers or payment platforms it supports.

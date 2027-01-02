@@ -46,6 +46,25 @@ class LauncherUITests(unittest.TestCase):
                     buttons = [button.text() for button in window.findChildren(QPushButton)]
                     self.assertFalse(any("FLUX" in text or "Rigenera" in text or "OCR" in text for text in buttons))
                     self.assertEqual(window.settings_button.text(), "Impostazioni")
+                    self.assertEqual(window.diagnostics_button.text(), "Apri diagnostica e report")
+                    config_path = root / "config.json"
+                    before = config_path.read_bytes()
+                    session = window.session
+                    with patch("launcher.wallpaper_engine_running", return_value=True), \
+                         patch("launcher.lively_running", return_value=False), \
+                         patch("launcher.picture_mode", return_value=True):
+                        report = window.collect_diagnostics()
+                    self.assertEqual(report["wallpaper"]["backend"], "wallpaper_engine")
+                    self.assertEqual(report["wallpaper"]["target_state"], "listed")
+                    self.assertEqual(config_path.read_bytes(), before)
+                    self.assertIs(window.session, session)
+                    self.assertIs(window.engine, engine)
+                    engine.set_wallpaper.assert_not_called()
+                    engine.get_wallpaper.assert_not_called()
+                    with patch("launcher.DiagnosticsDialog") as diagnostics:
+                        window.diagnostics_button.click()
+                        diagnostics.assert_called_once_with(window.collect_diagnostics, window.settings_dialog)
+                        diagnostics.return_value.exec.assert_called_once()
                     for widget, name in (
                         (window.game_search, "Cerca un gioco"),
                         (window.store_filter, "Filtra per libreria"),
@@ -83,6 +102,7 @@ class LauncherUITests(unittest.TestCase):
                     self.assertEqual(window.language_status.text(), "")
                     self.assertEqual(get_language(), "en")
                     self.assertEqual(window.settings_button.text(), "Settings")
+                    self.assertEqual(window.diagnostics_button.text(), "Open diagnostics and report")
                     self.assertEqual(window.settings_dialog.windowTitle(), "GameWallpaper settings")
                     self.assertEqual(window.support_panel.title.text(), "Support development")
                     self.assertEqual(window.game_search.placeholderText(), "Search games")

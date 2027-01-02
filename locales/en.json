@@ -375,6 +375,13 @@
     "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Start Wallpaper Engine manually before using this backend.",
     "Filtra per libreria": "Filter by library",
     "Applica motore e monitor": "Apply backend and monitor",
-    "Cartelle aggiuntive per {v0}": "Additional folders for {v0}"
+    "Cartelle aggiuntive per {v0}": "Additional folders for {v0}",
+    "Configura sfondi": "Configure wallpapers",
+    "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.": "Choose the wallpaper backend and monitor. Nothing changes until you confirm.",
+    "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.": "No backend is ready. Set a static Windows wallpaper or start just one compatible external wallpaper manager.",
+    "Rileva di nuovo": "Detect again",
+    "Più tardi": "Later",
+    "Configura un monitor per attivare il cambio automatico.": "Configure a monitor to enable automatic wallpaper switching.",
+    "Il monitor non è più pronto. Rileva di nuovo i motori.": "The monitor is no longer ready. Detect backends again."
   }
 }

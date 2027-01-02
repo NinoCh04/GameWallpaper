@@ -95,6 +95,13 @@
     "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Inicie o Wallpaper Engine manualmente antes de usar este motor.",
     "Filtra per libreria": "Filtrar por biblioteca",
     "Applica motore e monitor": "Aplicar mecanismo e monitor",
-    "Cartelle aggiuntive per {v0}": "Pastas adicionais de {v0}"
+    "Cartelle aggiuntive per {v0}": "Pastas adicionais de {v0}",
+    "Configura sfondi": "Configurar papéis de parede",
+    "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.": "Escolha o mecanismo de papel de parede e o monitor. Nada muda até você confirmar.",
+    "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.": "Nenhum mecanismo está pronto. Defina um papel de parede estático do Windows ou inicie apenas um gerenciador externo compatível.",
+    "Rileva di nuovo": "Detectar novamente",
+    "Più tardi": "Mais tarde",
+    "Configura un monitor per attivare il cambio automatico.": "Configure um monitor para ativar a troca automática de papel de parede.",
+    "Il monitor non è più pronto. Rileva di nuovo i motori.": "O monitor não está mais pronto. Detecte os mecanismos novamente."
   }
 }

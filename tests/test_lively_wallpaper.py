@@ -68,6 +68,13 @@ class LivelyTests(unittest.TestCase):
         self.projects[identity] = project
         self.write_layout()
 
+    def test_setup_excludes_pending_recovery_without_command(self):
+        self.assertEqual(len(self.engine.setup_monitors()), 2)
+        self.engine.recovery.write_text("{}")
+        self.assertEqual(self.engine.setup_monitors(), [])
+        self.assertEqual(self.calls, [])
+        self.assertIsNone(self.engine.original)
+
     def test_apply_confirm_restore_preserves_other_display(self):
         self.assertEqual(len(self.engine.available_monitors()), 2)
         original = self.engine.get_wallpaper()

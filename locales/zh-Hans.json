@@ -95,6 +95,13 @@
     "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "使用此壁纸引擎之前，请手动启动 Wallpaper Engine。",
     "Filtra per libreria": "按游戏库筛选",
     "Applica motore e monitor": "应用壁纸引擎和显示器",
-    "Cartelle aggiuntive per {v0}": "{v0} 的附加文件夹"
+    "Cartelle aggiuntive per {v0}": "{v0} 的附加文件夹",
+    "Configura sfondi": "配置壁纸",
+    "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.": "选择壁纸引擎和显示器。确认之前不会进行任何更改。",
+    "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.": "没有就绪的引擎。请设置静态 Windows 壁纸，或仅启动一个兼容的外部壁纸管理器。",
+    "Rileva di nuovo": "重新检测",
+    "Più tardi": "稍后",
+    "Configura un monitor per attivare il cambio automatico.": "配置显示器以启用自动壁纸切换。",
+    "Il monitor non è più pronto. Rileva di nuovo i motori.": "显示器已不再就绪。请重新检测引擎。"
   }
 }

@@ -95,6 +95,13 @@
     "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Lancez Wallpaper Engine manuellement avant d’utiliser ce moteur.",
     "Filtra per libreria": "Filtrer par bibliothèque",
     "Applica motore e monitor": "Appliquer le moteur et le moniteur",
-    "Cartelle aggiuntive per {v0}": "Dossiers supplémentaires pour {v0}"
+    "Cartelle aggiuntive per {v0}": "Dossiers supplémentaires pour {v0}",
+    "Configura sfondi": "Configurer les fonds d’écran",
+    "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.": "Choisissez le moteur de fond d’écran et le moniteur. Rien ne change avant confirmation.",
+    "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.": "Aucun moteur n’est prêt. Définissez un fond d’écran Windows statique ou lancez un seul gestionnaire externe compatible.",
+    "Rileva di nuovo": "Détecter à nouveau",
+    "Più tardi": "Plus tard",
+    "Configura un monitor per attivare il cambio automatico.": "Configurez un moniteur pour activer le changement automatique de fond d’écran.",
+    "Il monitor non è più pronto. Rileva di nuovo i motori.": "Le moniteur n’est plus prêt. Détectez à nouveau les moteurs."
   }
 }

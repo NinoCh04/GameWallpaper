@@ -8,6 +8,16 @@ The project considers accessibility when changing the interface, including reada
 
 These are development goals, not a claim of full conformance with WCAG or any other accessibility standard.
 
+## Keyboard navigation (Windows development version)
+
+- Use Tab and Shift+Tab to move between controls in visual order. Disabled controls and hidden library pages are skipped.
+- Use Ctrl+F in the main window to focus the game search and select the existing query.
+- Use the arrow keys in game lists and selectors, and Space to activate a focused button or checkbox.
+- A contrasting focus border distinguishes the active control from an ordinary selected item or hovered button.
+- Escape closes or cancels standard dialogs; it does not exit the main application.
+
+These improvements are incremental and do not imply that every workflow or assistive technology has been verified. Linux-specific integration and real desktop accessibility testing are tracked separately.
+
 ## Supported environments and limitations
 
 GameWallpaper is a desktop application. Accessibility behavior may vary with the operating system, desktop environment, display scaling, theme, input method and assistive technology.

@@ -82,6 +82,26 @@ class ResolutionPickerTests(unittest.TestCase):
         self.assertEqual(dialog.group.button(1).resolution_label.text(), "1920 × 1080")
         self.assertEqual(dialog.group.button(1).aspect_ratio_label.text(), "16:9")
 
+    def test_keyboard_card_selection_does_not_commit_before_accept(self):
+        from resolution_picker import ResolutionDialog
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        picker = self.make_picker()
+        dialog = ResolutionDialog(picker)
+        self.addCleanup(dialog.deleteLater)
+        dialog.show()
+        self.addCleanup(dialog.close)
+        card = dialog.group.button(2)
+        card.setFocus()
+        self.app.processEvents()
+        self.assertIs(dialog.focusWidget(), card)
+        QTest.keyClick(card, Qt.Key.Key_Space)
+        self.assertEqual(dialog.choice, 2)
+        self.assertEqual(picker.currentIndex(), 0)
+        QTest.keyClick(card, Qt.Key.Key_Escape)
+        self.assertFalse(dialog.isVisible())
+        self.assertEqual(picker.currentIndex(), 0)
+
     def test_cancel_does_not_change_selection_and_custom_is_committed(self):
         from PySide6.QtWidgets import QDialog
         picker = self.make_picker()

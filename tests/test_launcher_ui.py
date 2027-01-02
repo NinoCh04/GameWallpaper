@@ -147,6 +147,90 @@ class LauncherUITests(unittest.TestCase):
                     app.processEvents()
                     set_language("it")
 
+    def test_keyboard_navigation_in_visual_order(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QApplication
+        from launcher import Launcher
+        from app_config import default_config, write_config
+        from i18n import get_language, set_language
+
+        self.addCleanup(set_language, get_language())
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            write_config(root / "config.json", {**default_config(), "language": "en",
+                         "wallpaper_backend": "wallpaper_engine", "ui_animations": False})
+            detector = Mock(games=[{"appid": "123", "name": "Demo"}], steam_path=root)
+            engine = Mock()
+            engine.available_monitors.return_value = [0, 1]
+            with patch("launcher.state_directory", return_value=root), \
+                 patch("launcher.default_artwork_dir", return_value=root / "artwork"), \
+                 patch("launcher.application_directory", return_value=root), \
+                 patch("launcher.GameDetector", return_value=detector), \
+                 patch("launcher.WallpaperEngine", return_value=engine), \
+                 patch("launcher.WallpaperSession"), patch("launcher.CoverDownloader"), \
+                 patch("launcher.is_startup_enabled", return_value=False), \
+                 patch.object(Launcher, "setup_tray"), patch.object(Launcher, "monitor_games"):
+                window = Launcher()
+                dialog = window.settings_dialog
+
+                def advance(owner, expected, backwards=False):
+                    current = owner.focusWidget()
+                    QTest.keyClick(current, Qt.Key.Key_Backtab if backwards else Qt.Key.Key_Tab,
+                                   Qt.KeyboardModifier.ShiftModifier if backwards else Qt.KeyboardModifier.NoModifier)
+                    app.processEvents()
+                    self.assertIs(owner.focusWidget(), expected)
+
+                try:
+                    window.show()
+                    window.activateWindow()
+                    app.processEvents()
+                    window.game_search.setFocus()
+                    window.game_search.setText("Dem")
+                    app.processEvents()
+                    for expected in (window.store_filter, window.refresh_libraries_button,
+                                     window.game_list, window.chatgpt_button,
+                                     window.gemini_button, window.artwork_button):
+                        advance(window, expected)
+                    advance(window, window.gemini_button, backwards=True)
+                    QTest.keyClick(window.gemini_button, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+                    app.processEvents()
+                    self.assertIs(window.focusWidget(), window.game_search)
+                    self.assertEqual(window.game_search.selectedText(), "Dem")
+
+                    # A disabled action is not a stop in the Tab sequence.
+                    window.gemini_button.setEnabled(False)
+                    window.chatgpt_button.setFocus()
+                    advance(window, window.artwork_button)
+
+                    dialog.show()
+                    dialog.activateWindow()
+                    app.processEvents()
+                    window.language_choice.setFocus()
+                    for expected in (window.auto_artwork, window.fit_mode,
+                                     window.resolution_choice, window.backend_choice,
+                                     window.monitor_choice):
+                        advance(dialog, expected)
+                    if window.monitor_apply.isEnabled():
+                        advance(dialog, window.monitor_apply)
+                    advance(dialog, window.startup_check)
+                    advance(dialog, window.animations_check)
+                    advance(dialog, window.library_store_choice)
+                    # Only the active stacked library page is reachable.
+                    window.library_store_choice.setCurrentIndex(window.library_store_choice.findData("manual"))
+                    app.processEvents()
+                    advance(dialog, window.manual_game_list)
+                    advance(dialog, window.library_store_choice, backwards=True)
+                finally:
+                    dialog.hide()
+                    window.monitor_timer.stop()
+                    window.stop_ui_animations()
+                    window.hide()
+                    window.deleteLater()
+                    app.processEvents()
+
     def test_non_steam_library_search_cover_and_no_steam_download(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PIL import Image

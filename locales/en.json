@@ -413,6 +413,9 @@
     "Nessun motore pronto per questo desktop Linux. Controlla la compatibilità e configura uno sfondo ripristinabile.": "No backend is ready for this Linux desktop. Check compatibility and configure a restorable wallpaper.",
     "Risposta del desktop Linux non riconosciuta.": "Unrecognized Linux desktop response.",
     "Xfce richiede lo stesso sfondo su tutti gli spazi di lavoro.": "Xfce requires the same wallpaper on all workspaces.",
-    "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere.": "A Linux desktop recovery file exists. Restore the wallpaper before resuming."
+    "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere.": "A Linux desktop recovery file exists. Restore the wallpaper before resuming.",
+    "Filtra per libreria": "Filter by library",
+    "Applica motore e monitor": "Apply backend and monitor",
+    "Cartelle aggiuntive per {v0}": "Additional folders for {v0}"
   }
 }

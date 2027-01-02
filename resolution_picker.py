@@ -157,11 +157,12 @@ class ResolutionDialog(QDialog):
         self.width_input.valueChanged.connect(self.validate)
         self.height_input.valueChanged.connect(self.validate)
         self.setStyleSheet("""
-            QPushButton#resolutionCard { background:#1a2330; border:1px solid #334355;
+            QPushButton#resolutionCard { background:#1a2330; border:2px solid #334355;
                 border-radius:10px; padding:0; color:#e7eef5; }
             QPushButton#resolutionCard:hover { background:#253443; border-color:#557184; }
             QPushButton#resolutionCard:checked { background:#234444; border:2px solid #76ddc4; }
-            QPushButton#resolutionCard:focus { border-color:#a0efdb; }
+            QPushButton#resolutionCard:focus { border-color:#f6d365; }
+            QRadioButton:focus, QSpinBox:focus { border:2px solid #f6d365; border-radius:5px; }
             QLabel#resolutionPreview, QLabel#resolutionValue, QLabel#resolutionAspect {
                 background:transparent; border:none; padding:0; }
             QLabel#resolutionValue { color:#f0f5fa; font-size:15px; font-weight:600; }

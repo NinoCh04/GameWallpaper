@@ -29,7 +29,7 @@ from game_detector import GameDetector
 from game_libraries import valid_game_id, store_name, STORES, DISCOVERY_STORES
 from wallpaper_engine import WallpaperEngine
 from lively_wallpaper import LivelyWallpaper, LivelyPending, MEDIA_EXTENSIONS
-from windows_wallpaper import WindowsWallpaper, STATIC_EXTENSIONS
+from windows_wallpaper import WindowsWallpaper, STATIC_EXTENSIONS, wallpaper_engine_running, lively_running, picture_mode
 from wallpaper_session import WallpaperSession
 from workshop_dialog import WorkshopDialog
 from game_artwork import GameArtworkManager
@@ -50,6 +50,8 @@ from repair_dialog import RepairDialog
 from wallpaper_repair import can_repair, load_wallpaper, save_repaired_wallpaper
 from ui_motion import WidgetFade
 from support_panel import SupportPanel
+from diagnostics_dialog import DiagnosticsDialog
+from support_diagnostics import snapshot as diagnostic_snapshot
 from PySide6.QtCore import Qt, QEvent
 from pathlib import Path
 from urllib.request import urlopen
@@ -57,6 +59,8 @@ from PySide6.QtCore import QThread, Signal, QTimer, QLockFile, QUrl
 from PySide6.QtGui import QPixmap, QImageReader
 from PySide6.QtGui import QIcon, QDesktopServices
 from PySide6.QtCore import QSize, QFileInfo
+
+APP_VERSION = "1.0.0"
 
 class CoverDownloader(QThread):
     """Resolve reference covers for every supported store without blocking the UI."""
@@ -267,7 +271,7 @@ class Launcher(QMainWindow):
     def __init__(self):
         super().__init__()
 
-        self.setWindowTitle("GameWallpaper — 1.0.0")
+        self.setWindowTitle(f"GameWallpaper — {APP_VERSION}")
         icon_path = Path(__file__).resolve().parent / "assets-generated" / "gamewallpaper.ico"
         self.app_icon = QIcon(str(icon_path)) if icon_path.is_file() else QIcon()
         if not self.app_icon.isNull():
@@ -308,6 +312,7 @@ class Launcher(QMainWindow):
         self.workshop_button.clicked.connect(self.open_workshop)
         self.remove_button.clicked.connect(self.remove_or_resume)
         self.settings_button.clicked.connect(self.open_settings)
+        self.diagnostics_button.clicked.connect(self.open_diagnostics)
         self.logs_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.state_dir / "gamewallpaper.log"))))
         self.artwork_button.clicked.connect(self.use_steam_artwork)
         self.import_cover_button.clicked.connect(self.import_game_cover)
@@ -344,6 +349,25 @@ class Launcher(QMainWindow):
         self.tray_hint_shown = False
         self.setup_tray()
         self.monitor_games()
+
+    def collect_diagnostics(self):
+        # Construct only a temporary read-only probe; never replace the active
+        # engine, rescan games, restore wallpapers, or alter user settings.
+        return diagnostic_snapshot(
+            self.config, self.detector, self.create_backend,
+            version=APP_VERSION, system=sys.platform,
+            session_active=self.session.original_wallpaper is not None,
+            wallpaper_engine_running=lambda: wallpaper_engine_running(include_ui=False),
+            lively_running=lively_running, picture_mode=picture_mode,
+            recovery_pending=lambda: (self.state_dir / "lively-recovery.json").exists(),
+        )
+
+    def open_diagnostics(self):
+        dialog = DiagnosticsDialog(self.collect_diagnostics, self.settings_dialog)
+        try:
+            dialog.exec()
+        finally:
+            dialog.deleteLater()
 
     def open_settings(self):
         # A monitor may have been attached or Wallpaper Engine installed since launch.
@@ -823,6 +847,8 @@ class Launcher(QMainWindow):
         diagnostics_title = QLabel(tr('Diagnostica'))
         diagnostics_title.setObjectName("sectionTitle")
         diagnostics_layout.addWidget(diagnostics_title)
+        self.diagnostics_button = QPushButton(tr("Apri diagnostica e report"))
+        diagnostics_layout.addWidget(self.diagnostics_button)
         self.logs_button = QPushButton(tr('Apri registro attività'))
         diagnostics_layout.addWidget(self.logs_button)
         settings_sections.addWidget(diagnostics)
@@ -1710,7 +1736,7 @@ def main():
         return 1
     try:
         setup_logging(state_dir)
-        LOGGER.info("Avvio GameWallpaper 1.0.0")
+        LOGGER.info("Avvio GameWallpaper %s", APP_VERSION)
         window = Launcher()
         if not minimized or window.tray_icon is None:
             window.show()

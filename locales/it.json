@@ -413,6 +413,9 @@
     "Nessun motore pronto per questo desktop Linux. Controlla la compatibilità e configura uno sfondo ripristinabile.": "Nessun motore pronto per questo desktop Linux. Controlla la compatibilità e configura uno sfondo ripristinabile.",
     "Risposta del desktop Linux non riconosciuta.": "Risposta del desktop Linux non riconosciuta.",
     "Xfce richiede lo stesso sfondo su tutti gli spazi di lavoro.": "Xfce richiede lo stesso sfondo su tutti gli spazi di lavoro.",
-    "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere.": "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere."
+    "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere.": "È presente un file di recupero del desktop Linux. Ripristina lo sfondo prima di riprendere.",
+    "Filtra per libreria": "Filtra per libreria",
+    "Applica motore e monitor": "Applica motore e monitor",
+    "Cartelle aggiuntive per {v0}": "Cartelle aggiuntive per {v0}"
   }
 }

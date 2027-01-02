@@ -52,6 +52,24 @@ class LauncherUITests(unittest.TestCase):
                     buttons = [button.text() for button in window.findChildren(QPushButton)]
                     self.assertFalse(any("FLUX" in text or "Rigenera" in text or "OCR" in text for text in buttons))
                     self.assertEqual(window.settings_button.text(), "Impostazioni")
+                    for widget, name in (
+                        (window.game_search, "Cerca un gioco"),
+                        (window.store_filter, "Filtra per libreria"),
+                        (window.game_list, "Libreria giochi"),
+                        (window.preview, "Anteprima del monitor"),
+                        (window.chatgpt_button, "Genera con ChatGPT"),
+                        (window.gemini_button, "Genera con Gemini"),
+                        (window.language_choice, "Lingua"),
+                        (window.fit_mode, "Adattamento artwork"),
+                        (window.resolution_choice, "Risoluzione artwork"),
+                        (window.backend_choice, "Motore degli sfondi"),
+                        (window.monitor_choice, "Monitor da gestire"),
+                        (window.monitor_apply, "Applica motore e monitor"),
+                        (window.library_store_choice, "Gestione librerie"),
+                        (window.manual_game_list, "Giochi indipendenti"),
+                    ):
+                        with self.subTest(accessible_name=name):
+                            self.assertEqual(widget.accessibleName(), name)
                     self.assertEqual(window.support_panel.title.text(), "Sostieni lo sviluppo")
                     self.assertEqual(window.support_panel.buttons, {})
                     from i18n import tr
@@ -74,6 +92,24 @@ class LauncherUITests(unittest.TestCase):
                     self.assertEqual(window.settings_dialog.windowTitle(), "GameWallpaper settings")
                     self.assertEqual(window.support_panel.title.text(), "Support development")
                     self.assertEqual(window.game_search.placeholderText(), "Search games")
+                    for widget, name in (
+                        (window.game_search, "Search games"),
+                        (window.store_filter, "Filter by library"),
+                        (window.game_list, "Game library"),
+                        (window.preview, "Monitor preview"),
+                        (window.chatgpt_button, "Generate with ChatGPT"),
+                        (window.gemini_button, "Generate with Gemini"),
+                        (window.language_choice, "Language"),
+                        (window.fit_mode, "Artwork fit"),
+                        (window.resolution_choice, "Artwork resolution"),
+                        (window.backend_choice, "Wallpaper backend"),
+                        (window.monitor_choice, "Target monitor"),
+                        (window.monitor_apply, "Apply backend and monitor"),
+                        (window.library_store_choice, "Manage libraries"),
+                        (window.manual_game_list, "Independent games"),
+                    ):
+                        with self.subTest(accessible_name=name):
+                            self.assertEqual(widget.accessibleName(), name)
                     self.assertEqual(window.game_search.text(), "Dem")
                     self.assertIs(window.game_list.currentItem(), selected)
                     self.assertIs(window.session, session)
@@ -171,6 +207,106 @@ class LauncherUITests(unittest.TestCase):
                             app.processEvents()
                             self.assertGreater(window.main_scroll.verticalScrollBar().value(), 0)
                 finally:
+                    window.monitor_timer.stop()
+                    window.stop_ui_animations()
+                    window.hide()
+                    window.deleteLater()
+                    app.processEvents()
+
+    def test_linux_keyboard_navigation_in_visual_order(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtCore import Qt
+        from PySide6.QtTest import QTest
+        from PySide6.QtWidgets import QApplication, QPushButton
+        from wallpaper_images import Monitor
+        from launcher import Launcher
+        from app_config import default_config, write_config
+        from i18n import get_language, set_language
+
+        self.addCleanup(set_language, get_language())
+        app = QApplication.instance() or QApplication([])
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            detector = Mock(games=[{"appid": "123", "name": "Demo"}], steam_path=root)
+            engine = Mock()
+            engine.available_monitors.return_value = [Monitor("vertical", 0, 0, 1080, 1920)]
+            with patch("launcher.is_linux", return_value=True), \
+                 patch("app_config.is_linux", return_value=True), \
+                 patch("launcher.state_directory", return_value=root), \
+                 patch("launcher.default_artwork_dir", return_value=root / "artwork"), \
+                 patch("launcher.application_directory", return_value=root), \
+                 patch("launcher.GameDetector", return_value=detector), \
+                 patch.object(Launcher, "create_backend", return_value=engine), \
+                 patch("launcher.recover_pending", return_value=()), \
+                 patch("launcher.WallpaperSession"), patch("launcher.CoverDownloader"), \
+                 patch("launcher.linux_startup.is_startup_enabled", return_value=False), \
+                 patch.object(Launcher, "setup_tray"), patch.object(Launcher, "monitor_games"):
+                config_path = root / "config.json"
+                write_config(config_path, {**default_config(), "language": "en",
+                             "wallpaper_backend": "swaybg", "swaybg_monitor": "vertical",
+                             "ui_animations": False})
+                before = config_path.read_bytes()
+                window = Launcher()
+                dialog = window.settings_dialog
+
+                def advance(owner, expected, backwards=False):
+                    current = owner.focusWidget()
+                    QTest.keyClick(current, Qt.Key.Key_Backtab if backwards else Qt.Key.Key_Tab,
+                                   Qt.KeyboardModifier.ShiftModifier if backwards else Qt.KeyboardModifier.NoModifier)
+                    app.processEvents()
+                    self.assertIs(owner.focusWidget(), expected)
+
+                try:
+                    window.show()
+                    window.activateWindow()
+                    app.processEvents()
+                    window.resize(440, 380)
+                    app.processEvents()
+                    window.setup_button.setFocus()
+                    advance(window, window.settings_button)
+                    advance(window, window.game_search)
+                    window.game_search.setText("Dem")
+                    app.processEvents()
+                    for expected in (window.store_filter, window.refresh_libraries_button,
+                                     window.game_list, window.chatgpt_button,
+                                     window.gemini_button, window.artwork_button):
+                        advance(window, expected)
+                    advance(window, window.gemini_button, backwards=True)
+                    QTest.keyClick(window.gemini_button, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+                    app.processEvents()
+                    self.assertIs(window.focusWidget(), window.game_search)
+                    self.assertEqual(window.game_search.selectedText(), "Dem")
+
+                    # A disabled action is not a stop in the Tab sequence.
+                    window.gemini_button.setEnabled(False)
+                    window.chatgpt_button.setFocus()
+                    advance(window, window.artwork_button)
+
+                    dialog.show()
+                    dialog.activateWindow()
+                    app.processEvents()
+                    window.language_choice.setFocus()
+                    for expected in (window.auto_artwork, window.fit_mode,
+                                     window.resolution_choice, window.backend_choice,
+                                     window.monitor_choice):
+                        advance(dialog, expected)
+                    if window.monitor_apply.isEnabled():
+                        advance(dialog, window.monitor_apply)
+                    advance(dialog, window.startup_check)
+                    dependencies = next(button for button in dialog.findChildren(QPushButton)
+                                        if button.text() == "Compatibility and dependencies")
+                    advance(dialog, dependencies)
+                    advance(dialog, window.animations_check)
+                    advance(dialog, window.library_store_choice)
+                    # Only the active stacked library page is reachable.
+                    window.library_store_choice.setCurrentIndex(window.library_store_choice.findData("manual"))
+                    app.processEvents()
+                    advance(dialog, window.manual_game_list)
+                    advance(dialog, window.library_store_choice, backwards=True)
+                    self.assertEqual(config_path.read_bytes(), before)
+                    engine.set_wallpaper.assert_not_called()
+                finally:
+                    dialog.hide()
                     window.monitor_timer.stop()
                     window.stop_ui_animations()
                     window.hide()
@@ -437,6 +573,8 @@ class LauncherUITests(unittest.TestCase):
                     combos = dialog.findChildren(QComboBox)
                     buttons = dialog.findChildren(QPushButton)
                     self.assertEqual(len(combos), 2)
+                    self.assertEqual(combos[0].accessibleName(), "Wallpaper backend")
+                    self.assertEqual(combos[1].accessibleName(), "Target monitor")
                     self.assertEqual(combos[0].currentData(), kind)
                     self.assertIsNone(combos[1].currentData())
                     confirm = next(button for button in buttons if button.text() == "Get started")

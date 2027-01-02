@@ -64,7 +64,7 @@ On Windows, choose native static wallpapers, optional Wallpaper Engine integrati
 - Activity logging, single-instance protection and optional startup at login (subject to desktop support on Linux).
 - Visual monitor-resolution picker with automatic, detected, preset and custom sizes; one target monitor at a time.
 - Immediate language switching, English by default, Italian, and five preview translations. Optional system-language detection.
-- Optional development support via Ko-fi (no paid features or payments inside the app).
+- Optional development support via GitHub Sponsors and Ko-fi (no paid features or payments inside the app).
 
 ## Platform comparison
 
@@ -81,7 +81,12 @@ On Windows, choose native static wallpapers, optional Wallpaper Engine integrati
 
 ## Support development
 
-GameWallpaper is free, and supporting development is entirely optional. You can support the project with a voluntary contribution on [Ko-fi](https://ko-fi.com/anch04), also accessible from **Settings → Support development**. All features remain available without contributing. Contributions are handled by the external provider, not by GameWallpaper.
+GameWallpaper is free, and supporting development is entirely optional. If you would like to support ongoing development, you can contribute through:
+
+- [GitHub Sponsors](https://github.com/sponsors/NinoCh04)
+- [Ko-fi](https://ko-fi.com/anch04) — also accessible from **Settings → Support development**.
+
+All features remain available without contributing. Contributions are handled by the external providers, not by GameWallpaper.
 
 No sponsorship account or payment is required to use GameWallpaper.
 
@@ -323,7 +328,7 @@ Steam credentials remain in Windows Credential Manager if you choose to save the
 - **Wallpaper Engine or Lively does not respond:** start the selected engine manually, exit the other engine and confirm an existing wallpaper is assigned on the target display. Do not use shared/span layouts for the native or Lively per-monitor backend.
 - **Missing Visual C++ runtime when starting the executable:** install or repair the official x64 Microsoft redistributable linked above. Keep all extracted files together.
 - **Previous wallpaper is not restored after an interruption:** check the native backup or Lively recovery instructions above; do not delete recovery files until the original wallpaper is restored.
-- **Support page does not open:** check the browser and internet connection, or use the Ko-fi link above.
+- **Support page does not open:** check the browser and internet connection, or use the GitHub Sponsors or Ko-fi links above.
 - **A game is missing:** click Refresh libraries, then open Settings → Manage libraries and add the corresponding library or game folder. Make sure installation is complete and the correct store is selected. See [library discovery details](docs/GAME_LIBRARIES.md).
 - **No cover available:** allow automatic artwork lookup to finish. Check your connection if online lookup is unavailable, or use Import cover or select a local wallpaper file. A generic icon may appear when neither validated artwork nor a usable local icon is available.
 - **Incorrect shortcut or taskbar icon:** recreate the shortcut or unpin and re-pin GameWallpaper to the taskbar.

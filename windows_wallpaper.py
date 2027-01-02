@@ -254,6 +254,24 @@ class WindowsWallpaper:
         with self.api_factory() as api:
             return api.monitors()
 
+    def setup_monitors(self):
+        # Read-only readiness. Never copy or replace the current wallpaper.
+        if self.engine_running() or self.lively_is_running() or not self.is_picture():
+            return []
+        with self.api_factory() as api:
+            if api.status() & 6 or api.position() == 5:
+                return []
+            result = []
+            for monitor in api.monitors():
+                try:
+                    original = api.get_wallpaper(monitor.id)
+                    if original:
+                        validate_image(Path(original))
+                        result.append(monitor)
+                except (OSError, ValueError):
+                    continue
+            return result
+
     def supports_wallpaper(self, path):
         return Path(path).suffix.lower() in STATIC_EXTENSIONS
 

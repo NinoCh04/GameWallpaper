@@ -319,6 +319,92 @@ class LauncherUITests(unittest.TestCase):
                     window.deleteLater()
                     app.processEvents()
 
+    def test_guided_setup_cancel_stale_monitor_and_confirm_preserve_associations(self):
+        os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+        from PySide6.QtWidgets import QApplication, QMessageBox
+        from launcher import Launcher
+        from wallpaper_setup_dialog import WallpaperSetupDialog
+        from app_config import load_config, default_config, write_config
+        from windows_wallpaper import Monitor
+        from i18n import get_language, set_language
+        self.addCleanup(set_language, get_language())
+        app = QApplication.instance() or QApplication([])
+        monitor_games = Launcher.monitor_games
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            config_path = root / "config.json"
+            write_config(config_path, {**default_config(), "games": {"123": "saved.jpg"},
+                                      "language": "en", "ui_animations": False})
+            before = config_path.read_bytes()
+            detector = Mock(games=[], steam_path=root / "steam-not-installed")
+            native = Mock()
+            native.available_monitors.return_value = native.setup_monitors.return_value = [
+                Monitor("main", 0, 0, 3440, 1440),
+                Monitor("vertical", 3440, 0, 1080, 1920),
+            ]
+            with patch("launcher.state_directory", return_value=root), \
+                 patch("launcher.default_artwork_dir", return_value=root / "artwork"), \
+                 patch("launcher.application_directory", return_value=root), \
+                 patch("launcher.Path.home", return_value=root / "isolated-home"), \
+                 patch("launcher.GameDetector", return_value=detector), \
+                 patch("launcher.WallpaperEngine", side_effect=FileNotFoundError), \
+                 patch("launcher.LivelyWallpaper", side_effect=OSError), \
+                 patch("launcher.WindowsWallpaper", return_value=native), \
+                 patch("launcher.CoverDownloader"), \
+                 patch("launcher.is_startup_enabled", return_value=False), \
+                 patch.object(Launcher, "setup_tray"), patch.object(Launcher, "monitor_games"), \
+                 patch.object(QMessageBox, "warning") as warning:
+                window = Launcher()
+                try:
+                    self.assertTrue(window.setup_needed())
+                    with patch.object(window.session, "tick") as tick:
+                        monitor_games(window)
+                        tick.assert_not_called()
+                    def cancel(dialog):
+                        self.assertFalse(window.monitor_timer.isActive())
+                        self.assertIsNone(dialog.monitor_choice.currentData())
+                        self.assertFalse(dialog.confirm_button.isEnabled())
+                        self.assertEqual(dialog.backend_choice.accessibleName(), "Wallpaper backend")
+                        self.assertEqual(dialog.monitor_choice.accessibleName(), "Target monitor")
+                        dialog.later_button.click()
+                        return dialog.result()
+                    with patch.object(WallpaperSetupDialog, "exec", new=cancel):
+                        window.show_setup_if_needed()
+                    self.assertTrue(window.monitor_timer.isActive())
+                    self.assertEqual(config_path.read_bytes(), before)
+                    def choose(dialog):
+                        original_options = native.setup_monitors.return_value
+                        dialog.monitor_choice.setCurrentIndex(dialog.monitor_choice.findData("vertical"))
+                        self.assertTrue(dialog.confirm_button.isEnabled())
+                        native.setup_monitors.return_value = []
+                        dialog.confirm_button.click()
+                        warning.assert_called_once()
+                        self.assertEqual(config_path.read_bytes(), before)
+                        native.setup_monitors.return_value = original_options
+                        dialog.refresh_button.click()
+                        dialog.monitor_choice.setCurrentIndex(dialog.monitor_choice.findData("vertical"))
+                        dialog.confirm_button.click()
+                        return dialog.result()
+                    with patch.object(WallpaperSetupDialog, "exec", new=choose):
+                        window.show_setup_if_needed()
+                    saved = load_config(config_path)
+                    self.assertEqual(saved["native_monitor"], "vertical")
+                    self.assertEqual(saved["games"], {"123": "saved.jpg"})
+                    self.assertEqual(saved["monitor"], 1)
+                    self.assertEqual(window.output_size, (1080, 1920))
+                    self.assertFalse(window.setup_needed())
+                    self.assertTrue(window.monitor_timer.isActive())
+                    with patch.object(window, "open_wallpaper_setup") as reopen:
+                        window.show_setup_if_needed()
+                        reopen.assert_not_called()
+                    native.get_wallpaper.assert_not_called()
+                    native.set_wallpaper.assert_not_called()
+                finally:
+                    window.monitor_timer.stop()
+                    window.stop_ui_animations()
+                    window.deleteLater()
+                    app.processEvents()
+
     def test_native_start_without_steam_or_wallpaper_engine_and_select_monitor(self):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         from PySide6.QtWidgets import QApplication, QMessageBox

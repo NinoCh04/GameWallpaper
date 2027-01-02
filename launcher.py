@@ -31,6 +31,8 @@ from wallpaper_engine import WallpaperEngine
 from lively_wallpaper import LivelyWallpaper, LivelyPending, MEDIA_EXTENSIONS
 from windows_wallpaper import WindowsWallpaper, STATIC_EXTENSIONS
 from wallpaper_session import WallpaperSession
+from wallpaper_setup import BACKEND_MONITOR_KEYS, monitor_ids
+from wallpaper_setup_dialog import WallpaperSetupDialog
 from workshop_dialog import WorkshopDialog
 from game_artwork import GameArtworkManager
 from steam_artwork import (create_steam_wallpaper, default_artwork_dir,
@@ -308,6 +310,7 @@ class Launcher(QMainWindow):
         self.workshop_button.clicked.connect(self.open_workshop)
         self.remove_button.clicked.connect(self.remove_or_resume)
         self.settings_button.clicked.connect(self.open_settings)
+        self.setup_button.clicked.connect(self.open_wallpaper_setup)
         self.logs_button.clicked.connect(lambda: QDesktopServices.openUrl(QUrl.fromLocalFile(str(self.state_dir / "gamewallpaper.log"))))
         self.artwork_button.clicked.connect(self.use_steam_artwork)
         self.import_cover_button.clicked.connect(self.import_game_cover)
@@ -344,6 +347,30 @@ class Launcher(QMainWindow):
         self.tray_hint_shown = False
         self.setup_tray()
         self.monitor_games()
+
+    def setup_needed(self):
+        key = BACKEND_MONITOR_KEYS[self.config["wallpaper_backend"]]
+        return self.engine is None or self.config[key] is None
+
+    def show_setup_if_needed(self):
+        if self.setup_needed():
+            self.open_wallpaper_setup()
+
+    def open_wallpaper_setup(self):
+        # Do not let a monitoring tick change the wallpaper during selection.
+        was_active = self.monitor_timer.isActive()
+        self.monitor_timer.stop()
+        try:
+            dialog = WallpaperSetupDialog(self.create_backend, self.config,
+                                          lambda kind, monitor: self.commit_wallpaper_target(
+                                              kind, monitor, ready_only=True), self)
+            try:
+                dialog.exec()
+            finally:
+                dialog.deleteLater()
+        finally:
+            if was_active:
+                self.monitor_timer.start()
 
     def open_settings(self):
         # A monitor may have been attached or Wallpaper Engine installed since launch.
@@ -485,6 +512,8 @@ class Launcher(QMainWindow):
         self.monitor_label = QLabel(self.resolution_label())
         self.monitor_label.setObjectName("muted")
         header.addWidget(self.monitor_label)
+        self.setup_button = QPushButton(tr("Configura sfondi"))
+        header.addWidget(self.setup_button)
         self.settings_button = QPushButton(tr('Impostazioni'))
         header.addWidget(self.settings_button)
         root.addLayout(header)
@@ -1036,8 +1065,11 @@ class Launcher(QMainWindow):
 
     def monitor_games(self):
         try:
-            status = self.session.tick(self.config["games"])
-            self.check_artwork_jobs()
+            if self.config[BACKEND_MONITOR_KEYS[self.config["wallpaper_backend"]]] is None:
+                status = tr("Configura un monitor per attivare il cambio automatico.")
+            else:
+                status = self.session.tick(self.config["games"])
+                self.check_artwork_jobs()
         except LivelyPending as pending:
             status = str(pending)
         except Exception as error:
@@ -1482,21 +1514,31 @@ class Launcher(QMainWindow):
             tr("Ripristinare lo sfondo precedente e gestire solo il monitor selezionato?"))
         if answer != QMessageBox.StandardButton.Yes:
             return
+        self.commit_wallpaper_target(kind, monitor)
+
+    def commit_wallpaper_target(self, kind, monitor, *, ready_only=False):
+        key = BACKEND_MONITOR_KEYS[kind]
         try:
             engine = self.create_backend(kind, monitor)
-            # Never apply to a stale monitor enumeration.
-            monitors = engine.available_monitors()
-            ids = {m.id for m in monitors} if kind in ("native", "lively") else set(monitors)
-            if monitor not in ids:
-                raise OSError(tr("Seleziona un monitor Windows collegato nelle impostazioni."))
+            # Recheck at confirmation: setup verifies readiness, ordinary settings
+            # retain their existing enumeration behavior.
+            monitors = engine.setup_monitors() if ready_only else engine.available_monitors()
+            if monitor not in monitor_ids(monitors):
+                message = (tr("Il monitor non è più pronto. Rileva di nuovo i motori.") if ready_only
+                           else tr("Seleziona un monitor Windows collegato nelle impostazioni."))
+                raise OSError(message)
+            if kind == self.config["wallpaper_backend"] and monitor == self.config[key] and self.engine is not None:
+                return True
             self.session.restore()
         except Exception as error:
             LOGGER.warning("Wallpaper backend switch cancelled: %s", type(error).__name__)
             QMessageBox.warning(self, tr("Cambio monitor"), str(error))
-            return
+            return False
         if not self.write_config({**self.config, "wallpaper_backend": kind, key: monitor}):
             self.artwork_status.setText(tr("Impossibile salvare il monitor."))
-            return
+            if ready_only:
+                QMessageBox.warning(self, tr("Cambio monitor"), tr("Impossibile salvare il monitor."))
+            return False
         self.engine = engine
         self.session.engine = engine
         self.update_automatic_resolution()
@@ -1504,6 +1546,7 @@ class Launcher(QMainWindow):
         self.update_artwork_buttons()
         self.artwork_status.setText(tr("Motore e monitor salvati."))
         LOGGER.info("Wallpaper backend changed: %s", kind)
+        return True
 
     def save_startup(self, enabled):
         try:
@@ -1714,6 +1757,8 @@ def main():
         window = Launcher()
         if not minimized or window.tray_icon is None:
             window.show()
+        if not minimized:
+            QTimer.singleShot(0, window.show_setup_if_needed)
         return app.exec()
     except Exception as error:
         LOGGER.warning("Avvio non riuscito: %s", type(error).__name__)

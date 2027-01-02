@@ -65,6 +65,23 @@ class NativeWallpaperTests(unittest.TestCase):
         Image.new("RGB", (16, 24), color).save(path)
         return path.resolve()
 
+    def test_setup_readiness_never_copies_or_changes_wallpaper(self):
+        self.backend.lively_is_running = lambda: False
+        self.assertEqual([m.id for m in self.backend.setup_monitors()], ["portrait", "landscape"])
+        self.api.images["portrait"] = str(self.root / "missing.png")
+        self.assertEqual([m.id for m in self.backend.setup_monitors()], ["landscape"])
+        self.api.slideshow = 2
+        self.assertEqual(self.backend.setup_monitors(), [])
+        self.api.slideshow = 0
+        self.running.return_value = True
+        self.assertEqual(self.backend.setup_monitors(), [])
+        self.running.return_value = False
+        self.backend.lively_is_running = lambda: True
+        self.assertEqual(self.backend.setup_monitors(), [])
+        self.assertEqual(self.api.calls, [])
+        self.assertFalse(self.backend.state_dir.exists())
+        self.assertIsNone(self.backend.original)
+
     def test_only_selected_monitor_changes_and_restores(self):
         original = self.backend.get_wallpaper()
         self.assertEqual(original, str(self.original))

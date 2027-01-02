@@ -375,6 +375,13 @@
     "Avvia Wallpaper Engine manualmente prima di usare questo motore.": "Avvia Wallpaper Engine manualmente prima di usare questo motore.",
     "Filtra per libreria": "Filtra per libreria",
     "Applica motore e monitor": "Applica motore e monitor",
-    "Cartelle aggiuntive per {v0}": "Cartelle aggiuntive per {v0}"
+    "Cartelle aggiuntive per {v0}": "Cartelle aggiuntive per {v0}",
+    "Configura sfondi": "Configura sfondi",
+    "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.": "Scegli il motore e il monitor. Nessuna modifica fino alla conferma.",
+    "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.": "Nessun motore pronto. Imposta uno sfondo Windows statico oppure avvia un solo gestore esterno compatibile.",
+    "Rileva di nuovo": "Rileva di nuovo",
+    "Più tardi": "Più tardi",
+    "Configura un monitor per attivare il cambio automatico.": "Configura un monitor per attivare il cambio automatico.",
+    "Il monitor non è più pronto. Rileva di nuovo i motori.": "Il monitor non è più pronto. Rileva di nuovo i motori."
   }
 }

@@ -82,6 +82,25 @@ class WallpaperEngineTests(unittest.TestCase):
         with self.assertRaises(FileNotFoundError):
             find_wallpaper_engine(self.steam, context=self.context)
 
+    def test_setup_requires_running_player_and_restorable_file(self):
+        engine = WallpaperEngine.__new__(WallpaperEngine)
+        engine.executable = self.root / "wallpaper64.exe"
+        engine.monitor = 1
+        original = self.root / "original.jpg"
+        original.touch()
+        selected = {"Monitor0": {"file": str(original)},
+                    "Monitor1": {"file": str(self.root / "missing.jpg")},
+                    "Monitor2": {}, "Monitor3": None}
+        with patch.object(engine, "_selected_wallpapers", return_value=selected), \
+                patch("wallpaper_engine.lively_running", return_value=False), \
+                patch("wallpaper_engine.wallpaper_engine_running", return_value=True) as running, \
+                patch("wallpaper_engine.subprocess.run") as command:
+            self.assertEqual(engine.setup_monitors(), [0])
+            running.return_value = False
+            with self.assertRaises(OSError):
+                engine.setup_monitors()
+            command.assert_not_called()
+
     def test_monitor_indices_from_actual_wallpaper_engine_config(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
